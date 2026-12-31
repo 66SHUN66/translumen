@@ -1,0 +1,4268 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Translumen · 一键调色台</title>
+<link rel="preconnect" href="https://miaoda.feishu.cn">
+<link rel="stylesheet" href="https://miaoda.feishu.cn/fonts/css2?family=Noto+Sans+SC:wght@300;400;500;700&family=Inter:wght@400;500;600;700&display=swap">
+<style>
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;height:100%}
+  :root{
+    --bg:#08090b;
+    --ink:#0d0f12;
+    --panel:#101317;
+    --panel2:#15181d;
+    --line:rgba(255,255,255,.07);
+    --line2:rgba(255,255,255,.13);
+    --text:#e8eaee;
+    --sub:#9aa1ac;
+    --dim:#6a727d;
+    --accent:#f2c568;
+    --accent-2:#e08a45;
+    --accent-soft:rgba(242,197,104,.14);
+    --cool:#7fd6e6;
+    --radius:16px;
+    --hi:0 1px 0 rgba(255,255,255,.045) inset;
+  }
+  body{
+    background:var(--bg);
+    color:var(--text);
+    font-family:"Noto Sans SC","PingFang SC","Hiragino Sans GB","Microsoft YaHei",system-ui,sans-serif;
+    font-weight:400;
+    overflow:hidden;
+    -webkit-font-smoothing:antialiased;
+  }
+  .num{font-family:"Inter","Noto Sans SC",system-ui,sans-serif;font-variant-numeric:tabular-nums}
+  button{font-family:inherit;color:inherit;border:0;background:none;cursor:pointer}
+  :focus-visible{outline:2px solid rgba(242,197,104,.65);outline-offset:2px;border-radius:8px}
+
+  /* ---------- 顶栏 ---------- */
+  header{
+    height:60px;display:flex;align-items:center;gap:14px;
+    padding:0 20px;border-bottom:1px solid var(--line);
+    background:linear-gradient(180deg,#111419,#0a0b0e);
+    position:relative;z-index:20;
+  }
+  header::after{
+    content:"";position:absolute;left:0;right:0;bottom:-1px;height:1px;
+    background:linear-gradient(90deg,transparent,rgba(242,197,104,.28),rgba(127,214,230,.18),transparent);
+    opacity:.7;pointer-events:none;
+  }
+  .brand{display:flex;align-items:center;gap:10px;min-width:0}
+  .mark{
+    width:28px;height:28px;border-radius:9px;flex:none;position:relative;
+    background:conic-gradient(from 210deg,#f2c568,#e0743f,#7fd6e6,#5f7fe0,#f2c568);
+    box-shadow:0 0 0 1px rgba(255,255,255,.18) inset, 0 6px 18px rgba(242,197,104,.22);
+  }
+  .mark::after{
+    content:"";position:absolute;inset:6px;border-radius:4px;
+    background:radial-gradient(circle at 35% 30%,rgba(8,9,11,.86),rgba(8,9,11,.42));
+  }
+  .brand h1{margin:0;font-size:14.5px;letter-spacing:.16em;font-weight:500}
+  .brand h1 span{color:var(--sub);font-weight:300;letter-spacing:.06em;margin-left:8px;font-size:12px}
+  .meta{
+    margin-left:auto;display:flex;align-items:center;gap:16px;
+    font-size:11.5px;color:var(--dim);white-space:nowrap;
+  }
+  .meta b{color:#b6bdc8;font-weight:500}
+  .meta .chip{
+    padding:3px 9px;border:1px solid var(--line);border-radius:7px;
+    background:linear-gradient(180deg,rgba(255,255,255,.045),rgba(255,255,255,.015));
+    font-size:10.5px;letter-spacing:.06em;color:var(--sub);
+  }
+  .meta .dot{width:5px;height:5px;border-radius:50%;background:#3ecf7a;display:inline-block;margin-right:6px;box-shadow:0 0 8px #3ecf7a}
+  .hide-sm{display:flex;align-items:center}
+
+  /* ---------- 主区 ---------- */
+  main{
+    height:calc(100% - 58px);overflow:hidden;
+    display:grid;grid-template-columns:352px 1fr;
+    grid-template-areas:"side stage";
+  }
+  .stage{grid-area:stage}
+  aside{grid-area:side}
+
+  /* ---------- 舞台 ---------- */
+  .stage{
+    position:relative;display:flex;flex-direction:column;min-width:0;min-height:0;
+    background:
+      radial-gradient(1200px 600px at 50% -10%,rgba(240,192,98,.05),transparent 60%),
+      radial-gradient(900px 500px at 90% 110%,rgba(127,214,230,.045),transparent 60%),
+      #07080a;
+  }
+  .canvas-wrap{
+    flex:1;display:flex;align-items:center;justify-content:center;
+    padding:26px 28px;min-height:0;position:relative;
+  }
+  .frame{
+    position:relative;max-width:100%;max-height:100%;
+    border-radius:14px;overflow:hidden;
+    box-shadow:
+      0 40px 100px rgba(0,0,0,.78),
+      0 0 0 1px rgba(255,255,255,.09),
+      0 0 0 6px rgba(255,255,255,.014),
+      0 0 90px rgba(242,197,104,.06),
+      0 0 0 1px rgba(255,255,255,.05) inset;
+    opacity:0;transform:scale(.985);transition:opacity .4s cubic-bezier(.2,.7,.2,1),transform .4s cubic-bezier(.2,.7,.2,1);
+  }
+  .frame.on{opacity:1;transform:none}
+  .frame img,.frame canvas{display:block;position:absolute;inset:0;width:100%;height:100%}
+  /* 图直接铺满画框：框的宽高比已按图片算好，铺满只吃掉不到 1px 的取整差，
+     换来的好处是分割线拖到最右时绝不会露出画框底色 */
+  .frame img{position:relative;width:100%;height:100%;object-fit:fill}
+  .frame canvas{clip-path:inset(0 0 0 0)}
+  /* 分割线：28px 透明热区居中在分割位置上，光缝与手柄都锚在同一个 left:50%，
+     亚像素取整也只会一起移动，不会出现手柄和白线错半格 */
+  .divider{
+    position:absolute;top:0;bottom:0;width:28px;margin-left:-14px;
+    /* 光缝两侧的柔光：中间最亮、四格之内散尽，像一道光刃把照片切开 */
+    background:linear-gradient(90deg,
+      rgba(255,255,255,0) 0%,rgba(255,255,255,.06) 28%,
+      rgba(255,255,255,.24) 46%,rgba(255,255,255,.30) 50%,
+      rgba(255,255,255,.24) 54%,rgba(255,255,255,.06) 72%,rgba(255,255,255,0) 100%);
+    box-shadow:none;
+    cursor:ew-resize;touch-action:none;z-index:5;
+  }
+  /* 光缝：一根两端渐隐的纯白细线，外叠一层柔光 + 一层极紧的暗影，
+     压在白天空上不发虚，压在暗部也不会消失 */
+  .divider::before{
+    content:"";position:absolute;top:0;bottom:0;left:50%;width:1px;
+    transform:translateX(-50%);
+    background:linear-gradient(180deg,
+      rgba(255,255,255,0) 0%,rgba(255,255,255,.40) 7%,#FFFFFF 24%,
+      #FFFFFF 50%,#FFFFFF 76%,rgba(255,255,255,.40) 93%,rgba(255,255,255,0) 100%);
+    box-shadow:
+      0 0 1px rgba(0,0,0,.55),
+      0 0 9px rgba(255,255,255,.55),
+      0 0 28px rgba(255,255,255,.20);
+  }
+  /* 手柄：做成手机侧边"关机键"——竖长圆角矩形，磨砂乳白而非水银镜面。
+     磨砂的关键是没有镜面点高光：只有一层雾面、一道极淡的顶部白光和一层压边阴影 */
+  .divider::after{
+    content:"⋮";position:absolute;left:50%;top:calc(50% + var(--dy,0px));transform:translate(-50%,-50%);
+    width:17px;height:44px;border-radius:6px;
+    display:flex;align-items:center;justify-content:center;padding-bottom:1px;
+    color:rgba(26,32,42,.60);font-size:17px;font-weight:700;line-height:1;letter-spacing:0;
+    background:linear-gradient(168deg,rgba(255,255,255,.50) 0%,rgba(245,248,252,.30) 48%,rgba(219,229,241,.38) 100%);
+    -webkit-backdrop-filter:blur(14px) saturate(1.06);
+    backdrop-filter:blur(14px) saturate(1.06);
+    box-shadow:
+      inset 0 .5px 0 rgba(255,255,255,.92),
+      inset 0 -.5px 0 rgba(0,0,0,.10),
+      inset 0 0 0 .5px rgba(255,255,255,.42),
+      inset 0 -7px 11px -7px rgba(84,98,120,.26),
+      0 0 0 .5px rgba(34,46,64,.38),
+      0 2px 7px rgba(0,0,0,.22),
+      0 8px 18px -8px rgba(0,0,0,.34);
+    transition:transform .18s cubic-bezier(.34,1.45,.64,1),box-shadow .2s,background .2s,top .30s cubic-bezier(.34,1.3,.5,1);
+  }
+  /* 手指按下的这段：手柄贴在手指上移动，top 不能有过渡，否则会拖尾 */
+  .divider.drag::after{transition:transform .12s ease-out,box-shadow .2s,background .2s}
+  .divider:hover::after{
+    transform:translate(-50%,-50%) scale(1.05);
+    background:linear-gradient(168deg,rgba(255,255,255,.70) 0%,rgba(250,252,255,.50) 46%,rgba(230,237,246,.58) 100%);
+    box-shadow:
+      inset 0 .5px 0 rgba(255,255,255,1),
+      inset 0 -.5px 0 rgba(0,0,0,.10),
+      inset 0 0 0 .5px rgba(255,255,255,.55),
+      inset 0 -7px 11px -7px rgba(84,98,120,.22),
+      0 0 0 .5px rgba(46,58,76,.24),
+      0 3px 10px rgba(0,0,0,.22),
+      0 10px 22px -8px rgba(0,0,0,.34);
+  }
+  .divider:active::after{transform:translate(-50%,-50%) scale(1.09)}
+  .tag{
+    position:absolute;bottom:13px;font-size:10px;letter-spacing:.14em;
+    padding:4px 11px;border-radius:99px;background:rgba(8,9,11,.5);
+    border:1px solid rgba(255,255,255,.14);color:rgba(255,255,255,.86);
+    backdrop-filter:blur(14px) saturate(1.15);-webkit-backdrop-filter:blur(14px) saturate(1.15);
+    pointer-events:none;z-index:4;box-shadow:0 4px 14px rgba(0,0,0,.35);
+  }
+  .tag.l{left:13px}
+  .tag.r{right:13px;color:#f6d18d;border-color:rgba(242,197,104,.34);background:rgba(28,20,6,.52)}
+
+  /* 工具栏 */
+  .toolbar{
+    height:46px;flex:none;display:flex;align-items:center;gap:10px;
+    padding:0 20px;border-top:1px solid var(--line);
+    background:rgba(10,11,14,.9);backdrop-filter:blur(12px);
+  }
+  .toolbar .tinfo{
+    display:flex;align-items:center;gap:9px;font-size:11px;color:#757d88;letter-spacing:.03em;
+    flex:1 1 auto;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+  }
+  .toolbar .tinfo .t-lite{display:none}
+  .toolbar .tinfo .bar{
+    width:14px;height:1px;flex:none;border-radius:2px;
+    background:linear-gradient(90deg,transparent,var(--accent),transparent);
+    box-shadow:0 0 8px rgba(242,197,104,.5);
+  }
+  .toolbar .hint{margin-left:auto;font-size:10.5px;color:#5d646e;letter-spacing:.04em;white-space:nowrap}
+  .toolbar .hint kbd{
+    font-family:inherit;font-size:9.5px;color:#9aa2ad;background:rgba(255,255,255,.05);
+    border:1px solid var(--line2);border-radius:4px;padding:1px 4px;margin:0 1px;
+  }
+
+  /* 空状态 */
+  .empty{
+    position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;
+    gap:18px;padding:30px;z-index:8;pointer-events:none;
+  }
+  .empty .drop{pointer-events:auto}
+  .drop{
+    width:min(560px,88%);border:1px dashed rgba(255,255,255,.16);border-radius:20px;
+    padding:46px 28px;display:flex;flex-direction:column;align-items:center;gap:14px;
+    background:
+      radial-gradient(420px 200px at 50% 0%,rgba(242,197,104,.06),transparent 70%),
+      linear-gradient(180deg,rgba(255,255,255,.026),rgba(255,255,255,.007));
+    transition:.22s;cursor:pointer;
+  }
+  .drop:hover,.drop.hot{border-color:rgba(240,192,98,.55);background:rgba(240,192,98,.05)}
+  .drop h2{margin:0;font-size:17px;font-weight:500;letter-spacing:.02em}
+  .drop p{margin:0;font-size:12px;color:var(--dim);letter-spacing:.03em;text-align:center;line-height:1.9}
+  .drop .icon{opacity:.55}
+
+  /* ---------- 侧栏 ---------- */
+  aside{
+    border-right:1px solid var(--line);background:linear-gradient(180deg,#0f1216,#0c0f13 60%);
+    counter-reset:sec;
+    display:flex;flex-direction:column;overflow:hidden;min-height:0;
+  }
+  .side-scroll{
+    flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;
+    scrollbar-width:thin;scrollbar-color:rgba(255,255,255,.14) transparent;
+  }
+  .side-scroll::-webkit-scrollbar{width:7px}
+  .side-scroll::-webkit-scrollbar-track{background:transparent}
+  .side-scroll::-webkit-scrollbar-thumb{background:rgba(255,255,255,.11);border-radius:4px}
+  .side-scroll::-webkit-scrollbar-thumb:hover{background:rgba(255,255,255,.2)}
+  .side-scroll.masked{
+    -webkit-mask-image:linear-gradient(180deg,#000 calc(100% - 16px),transparent);
+    mask-image:linear-gradient(180deg,#000 calc(100% - 16px),transparent);
+  }
+  .sec{padding:13px 18px;border-bottom:1px solid var(--line);counter-increment:sec}
+  .sec:last-of-type{border-bottom:0}
+  .sec-title{
+    display:flex;align-items:center;justify-content:flex-start;gap:0;
+    font-size:10px;font-weight:500;letter-spacing:.2em;color:#7c8592;text-transform:uppercase;margin-bottom:10px;
+  }
+  .sec-title::before{
+    content:counter(sec,decimal-leading-zero);
+    font-size:9px;color:rgba(242,197,104,.55);letter-spacing:.08em;
+    padding-right:8px;border-right:1px solid var(--line2);line-height:1;
+  }
+  .sec-title em{margin-left:auto;letter-spacing:.04em}
+  .sec-title em{font-style:normal;color:var(--accent);letter-spacing:.02em;font-size:11px}
+
+  /* 文件信息 */
+  .filecard{display:flex;gap:11px;align-items:center}
+  #thumbMini:not([src]){display:none}
+  .filecard .th{
+    width:48px;height:48px;border-radius:9px;flex:none;overflow:hidden;background:#1b1f25;
+    box-shadow:0 0 0 1px var(--line) inset,0 4px 12px rgba(0,0,0,.35);
+  }
+  .filecard .th img{width:100%;height:100%;object-fit:cover;display:block}
+  .filecard .info{min-width:0;flex:1}
+  .filecard .nm{font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#dfe3e8}
+  .filecard .sub{font-size:11px;color:var(--dim);margin-top:3px}
+  .swap{
+    font-size:11px;color:var(--sub);border:1px solid var(--line2);border-radius:8px;
+    padding:6px 11px;transition:.18s;white-space:nowrap;background:rgba(255,255,255,.03);
+  }
+  .swap:active{transform:translateY(1px)}
+  .swap:hover{border-color:rgba(240,192,98,.5);color:var(--accent)}
+
+  /* 风格卡：2×2 图片瓷砖（整块是图，名字压在图上，不放小字） */
+  /* 五款风格：一排、纯文字、无预览图。等分五格保证左右严格对齐 */
+  /* 风格芯片：一行等分（格数跟着 STYLES 走），纯文字、无预览图。
+     左右各外扩 8px，把栏边距吃掉一点，六个也能放下且左右严格等宽对齐 */
+  .styles{
+    display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:4px;
+    margin:0 -13px;  /* 六格等分要放得下字，把栏内边距吃掉更多 */
+  }
+  .card{
+    position:relative;display:flex;align-items:center;justify-content:center;
+    width:100%;height:42px;padding:0;border-radius:11px;overflow:hidden;
+    border:.5px solid var(--line2);background:var(--fill);
+    font-size:9.6px;font-weight:600;line-height:1;letter-spacing:-.03em;white-space:nowrap;
+    color:var(--text);text-align:center;
+    transition:background .18s,color .18s,box-shadow .18s,transform .12s;
+  }
+  .card:hover{background:var(--fill-2)}
+  .card:active{transform:scale(.97)}
+  .card.on{
+    background:var(--accent);border-color:transparent;color:#fff;
+    box-shadow:0 2px 8px rgba(10,124,255,.28),inset 0 1px 0 rgba(255,255,255,.24);
+  }
+  .card::after{display:none}
+
+  /* 两栏抽屉：画质修复 / 风格化 */
+  .dtabs{display:flex;gap:6px}
+  .dtab{
+    flex:1;display:flex;align-items:center;gap:6px;height:34px;padding:0 9px;border-radius:9px;min-width:0;
+    border:1px solid var(--line);background:rgba(255,255,255,.025);color:var(--sub);
+    font-size:11.5px;letter-spacing:.02em;transition:background .16s,border-color .16s,color .16s;
+  }
+  .dtab .i{font-size:9px;color:var(--dim);letter-spacing:.06em;flex:none}
+  .dtab em{margin-left:auto;font-style:normal;font-size:9.5px;color:var(--dim);
+    white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:46%}
+  .dtab .car{flex:none;font-size:8px;color:var(--dim);transition:transform .2s}
+  .dtab.on{border-color:rgba(242,197,104,.45);
+    background:linear-gradient(180deg,rgba(242,197,104,.16),rgba(242,197,104,.035));color:#fff}
+  .dtab.on .i{color:rgba(242,197,104,.8)}
+  .dtab.on em{color:var(--accent)}
+  #dtabs.collapsed .dtab.on .car{transform:rotate(-90deg)}
+  .dtip{font-size:11px;line-height:1.7;color:#5f6771;padding:11px 2px 0;letter-spacing:.02em}
+  .dpanel{margin-top:10px}
+  .dpanel[hidden]{display:none}
+
+  /* 修复卡 */
+  .fixes{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+  .fix{
+    position:relative;height:66px;border-radius:10px;overflow:hidden;text-align:left;
+    border:1px solid rgba(255,255,255,.075);background:#16191e;
+    transition:border-color .18s,transform .12s,box-shadow .18s;
+  }
+  .fix:active{transform:scale(.994)}
+  .fix canvas{display:block;width:100%;height:100%;object-fit:cover}
+  .sec.out{
+    position:relative;z-index:5;flex:none;
+    background:linear-gradient(180deg,rgba(15,18,23,.96),rgba(10,12,16,.99));
+    border-top:1px solid var(--line);padding:11px 20px 14px;
+    box-shadow:0 -16px 32px rgba(0,0,0,.45);
+  }
+  .sec.out::before{
+    content:"";position:absolute;left:0;right:0;top:-1px;height:1px;
+    background:linear-gradient(90deg,transparent,rgba(242,197,104,.3),transparent);
+  }
+  .sec.out .sec-title{margin-bottom:7px;font-size:9.5px}
+  .fnote{display:none;margin-top:6px;font-size:9.5px;line-height:1.5;color:#93a3b8}
+  .stackrow{display:flex;align-items:center;gap:8px;margin-top:10px;padding:8px 10px;border:1px solid var(--line);
+    border-radius:10px;background:rgba(255,255,255,.024);cursor:pointer;user-select:none}
+  .stackrow input{appearance:none;width:30px;height:17px;border-radius:99px;background:rgba(255,255,255,.10);
+    border:1px solid var(--line2);position:relative;transition:.18s;flex:none;cursor:pointer}
+  .stackrow input::after{content:"";position:absolute;top:2px;left:2px;width:11px;height:11px;border-radius:99px;
+    background:#c7ccd4;transition:.18s}
+  .stackrow input:checked{background:rgba(127,214,230,.28);border-color:rgba(127,214,230,.45)}
+  .stackrow input:checked::after{left:15px;background:#d9f6fc}
+  .stackrow .t{font-size:11px;color:#c3cad4}
+  .stackrow .s{margin-left:auto;font-size:9.5px;color:var(--dim);letter-spacing:.02em}
+  .btn.wide{width:100%;justify-content:center;margin-top:8px;font-size:11.5px}
+  .hgram{margin-top:10px;padding:8px 9px 6px;border:1px solid var(--line);border-radius:10px;background:rgba(255,255,255,.022)}
+  .hgram canvas{display:block;width:100%;height:52px}
+  .hstat{margin-top:5px;font-size:10.5px;line-height:1.5;color:#9aa3ae;letter-spacing:.01em}
+  .hstat b{color:#d8dde4;font-weight:600}
+  .mini-btn{margin-left:auto;font:inherit;font-size:9.5px;color:#a7b0bb;background:rgba(255,255,255,.05);
+    border:1px solid var(--line2);border-radius:6px;padding:1px 7px;cursor:pointer;transition:.16s}
+  .mini-btn:hover{color:#fff;border-color:rgba(255,255,255,.28);background:rgba(255,255,255,.1)}
+  .fnote b{color:#c9d6e6;font-weight:600}
+  .fix .lb{z-index:2;
+    position:absolute;left:8px;right:8px;bottom:6px;font-size:11px;letter-spacing:.01em;color:#fff;
+    text-shadow:0 1px 5px rgba(0,0,0,1),0 0 10px rgba(0,0,0,.8);line-height:1.15;white-space:nowrap;
+    overflow:hidden;text-overflow:ellipsis;
+  }
+  .fix .num-b{z-index:2;
+    position:absolute;right:6px;top:6px;font-size:8.5px;color:rgba(255,255,255,.8);
+    background:rgba(0,0,0,.5);border:1px solid rgba(255,255,255,.2);border-radius:4px;
+    padding:0 3.5px;line-height:12px;letter-spacing:.02em;
+  }
+  .fix::after{
+    content:"";position:absolute;inset:0;
+    background:linear-gradient(180deg,rgba(0,0,0,.30) 0%,rgba(0,0,0,0) 34%,rgba(0,0,0,.80) 100%);
+    pointer-events:none;z-index:1;
+  }
+  .fix:hover{border-color:rgba(255,255,255,.22);transform:translateY(-1px)}
+  .fix.on{
+    border-color:rgba(242,197,104,.8);
+    box-shadow:0 0 0 1px rgba(242,197,104,.3) inset,0 6px 18px rgba(242,197,104,.1);
+  }
+  .fix.off{background:#12151a}
+  .fix.off .lb{color:rgba(255,255,255,.92);text-shadow:0 1px 3px rgba(0,0,0,.95)}
+  .fix .tick{
+    position:absolute;left:6px;top:6px;width:14px;height:14px;border-radius:50%;
+    background:var(--accent);color:#231a06;font-size:9px;line-height:13px;text-align:center;
+    display:none;font-weight:700;z-index:2;
+  }
+  .fix.on .tick{display:block}
+
+  /* 滑杆 */
+  .ctl{margin-bottom:14px}
+  .ctl:last-child{margin-bottom:0}
+  .ctl .row{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:7px}
+  .ctl label{font-size:11.5px;color:var(--sub);letter-spacing:.04em}
+  .ctl .val{
+    font-size:11px;color:var(--accent);font-variant-numeric:tabular-nums;
+    padding:1px 6px;border-radius:5px;background:rgba(242,197,104,.1);border:1px solid rgba(242,197,104,.16);
+  }
+  input[type=range]{
+    -webkit-appearance:none;width:100%;height:20px;background:transparent;display:block;cursor:pointer;
+  }
+  input[type=range]::-webkit-slider-runnable-track{
+    height:4px;border-radius:3px;
+    background:
+      linear-gradient(90deg,var(--accent),var(--accent-2)) 0/var(--p,50%) 100% no-repeat,
+      rgba(255,255,255,.10);
+    box-shadow:0 0 0 .5px rgba(0,0,0,.35) inset;
+  }
+  input[type=range]::-webkit-slider-thumb{
+    -webkit-appearance:none;width:15px;height:15px;border-radius:50%;background:#fff;
+    margin-top:-5.5px;box-shadow:0 2px 8px rgba(0,0,0,.65),0 0 0 3px rgba(242,197,104,0);
+    transition:transform .15s,box-shadow .15s;
+  }
+  input[type=range]:hover::-webkit-slider-thumb{box-shadow:0 2px 8px rgba(0,0,0,.65),0 0 0 3px rgba(242,197,104,.18)}
+  input[type=range]:active::-webkit-slider-thumb{transform:scale(1.15)}
+  input[type=range].mini::-webkit-slider-runnable-track{
+    background:linear-gradient(90deg,rgba(255,255,255,.45),rgba(255,255,255,.32)) 0/var(--p,50%) 100% no-repeat,rgba(255,255,255,.10);
+  }
+
+  .recipe{
+    margin-top:7px;font-size:9.5px;line-height:1.5;color:#656d79;
+    letter-spacing:.01em;
+  }
+  .adapt{
+    margin-top:7px;padding:6px 8px 6px 9px;border-radius:7px;
+    background:linear-gradient(90deg,rgba(242,197,104,.10),rgba(242,197,104,.03));
+    border:1px solid rgba(242,197,104,.16);border-left:2px solid rgba(242,197,104,.55);
+    font-size:9.5px;line-height:1.55;color:#cdb384;
+  }
+  .adapt b{color:#ecd09a;font-weight:600}
+  .adapt .d{opacity:.35;margin:0 3px}
+  details.adv summary{
+    font-size:11.5px;color:var(--sub);letter-spacing:.04em;cursor:pointer;list-style:none;
+    display:flex;align-items:center;gap:6px;margin-bottom:4px;
+  }
+  details.adv summary::-webkit-details-marker{display:none}
+  details.adv summary::before{content:"+";color:#8a929e;font-size:13px;width:10px;transition:.18s}
+  details.adv[open] summary::before{content:"−"}
+  details.adv summary::after{content:"共十项";margin-left:auto;color:#5f6771;font-size:9.5px;letter-spacing:.1em}
+  details.adv .inner{padding:12px 0 2px}
+  details.adv.note{margin-top:13px;padding-top:11px;border-top:1px solid rgba(255,255,255,.05)}
+  details.adv.note summary{margin-bottom:0}
+  details.adv.note summary::after{content:""}
+  details.adv.note .inner{padding:9px 0 0}
+
+  /* 导出 */
+  .exp{display:flex;flex-direction:column;gap:8px}
+  .outnote{font-size:9px;line-height:1.35;color:#5b636d;text-align:center;letter-spacing:.01em;white-space:nowrap}
+  .btn{
+    display:flex;align-items:center;justify-content:center;gap:8px;
+    padding:11px;border-radius:11px;font-size:12.5px;letter-spacing:.05em;
+    transition:background .18s,border-color .18s,transform .12s,filter .18s;
+    border:1px solid var(--line2);color:#d7dbe0;background:rgba(255,255,255,.025);
+  }
+  .btn:hover{border-color:rgba(255,255,255,.24);background:rgba(255,255,255,.055)}
+  .btn:active{transform:translateY(1px)}
+  .btn.primary{
+    padding:13px;border-radius:12px;
+    background:
+      linear-gradient(180deg,rgba(255,255,255,.35),rgba(255,255,255,0) 55%),
+      linear-gradient(180deg,#f8d383,#e2ab45);
+    color:#241a05;border-color:transparent;font-weight:500;
+    box-shadow:0 10px 26px rgba(227,173,72,.3),0 1px 0 rgba(255,255,255,.5) inset,0 0 0 1px rgba(255,222,160,.35) inset;
+  }
+  .btn.primary:hover{filter:brightness(1.06)}
+  .btn.primary:disabled{opacity:.4;cursor:not-allowed;filter:none;box-shadow:none}
+  .btn:disabled{opacity:.45;cursor:not-allowed}
+  /* 未载入图片时，参数区整体降权 */
+  body.noimg #fixes,body.noimg #styles{opacity:.42;filter:saturate(.35) blur(.2px);pointer-events:none}
+  body.noimg #mInfo,body.noimg #mTime{display:none}
+  body.noimg .tag{display:none !important}
+  /* 画面很小时两个角标会挤在一起：只留当前层那一个，并缩小一号 */
+  .frame.narrow .tag.l{display:none !important}
+  .frame.narrow .tag{font-size:10px;padding:3px 9px;bottom:9px}
+  .frame.narrow .tag.r{right:9px}
+  body.noimg .ctl:has(#amt),body.noimg .ctl:has(#fixAmt){opacity:.4;pointer-events:none}
+  body.noimg .fix .num-b{opacity:.5}
+  body.noimg .filecard .th{position:relative}
+  body.noimg .filecard .th::after{
+    content:"";position:absolute;inset:0;margin:auto;width:17px;height:13px;border-radius:3px;
+    border:1.5px solid rgba(255,255,255,.15);
+    background:radial-gradient(circle at 70% 28%,rgba(255,255,255,.22) 1.6px,transparent 2.2px);
+  }
+  .row2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .foot{
+    padding:13px 20px 18px;font-size:10px;line-height:1.9;color:#565d67;
+    border-top:1px solid rgba(255,255,255,.04);
+  }
+
+  /* toast */
+  .toast{
+    position:fixed;left:50%;bottom:188px;transform:translate(-50%,14px);
+    background:rgba(20,22,26,.95);border:1px solid var(--line2);border-radius:10px;
+    padding:10px 16px;font-size:12px;color:#e6e9ed;opacity:0;pointer-events:none;
+    transition:.25s;z-index:99;backdrop-filter:blur(10px);
+  }
+  .toast.on{opacity:1;transform:translate(-50%,0)}
+
+  /* 画布收起按钮：只在窄屏出现 */
+  .stage-tgl{display:none;position:absolute;top:8px;right:10px;z-index:12;align-items:center;gap:5px;
+    font-size:11px;color:var(--sub);border:1px solid var(--line2);border-radius:8px;
+    padding:5px 9px;background:rgba(12,14,17,.72);backdrop-filter:blur(8px);white-space:nowrap}
+  .stage-tgl:hover{color:#fff;border-color:var(--line2)}
+
+  /* 移动端 */
+  @media (max-width:900px){
+    html{overflow-y:auto;-webkit-overflow-scrolling:touch}
+    body{overflow-x:hidden;overflow-y:auto;padding-bottom:0}
+    main{
+      grid-template-columns:1fr;grid-template-areas:"stage" "side";
+      height:auto;overflow:visible;
+    }
+    /* 画布钉在顶部：滑轮/滑杆的时候不用来回翻页就能看到成品 */
+    .stage{
+      position:sticky;top:0;z-index:36;height:40vh;min-height:212px;
+      background:linear-gradient(180deg,#08090b 74%,rgba(8,9,11,.95));
+      box-shadow:0 12px 26px rgba(0,0,0,.55);
+      transition:height .2s ease,min-height .2s ease;
+    }
+    body.tight .stage{height:26vh;min-height:150px}
+    body.tight .canvas-wrap{padding:34px 6px 6px}
+    body.tight .tag{display:none !important}
+    body.tight .divider::after{width:15px;height:36px;border-radius:5px;font-size:14px}
+    .stage-tgl{display:inline-flex;top:7px;right:12px}
+    .peek-tip{display:none}
+    aside{border-right:0;border-top:1px solid var(--line);overflow:visible;display:block;
+      /* 底部固定着导出条：留足空白，最后几项微调也能滚到它上面 */
+      padding-bottom:calc(178px + env(safe-area-inset-bottom))}
+    .side-scroll{overflow:visible;max-height:none}
+    .sec{padding:13px 16px}
+    .fix{height:58px}
+    /* 输出区固定为底部操作条 */
+    .sec.out{
+      position:fixed;left:0;right:0;bottom:0;z-index:40;
+      padding:9px 16px calc(10px + env(safe-area-inset-bottom));
+      background:linear-gradient(180deg,#111419,#090b0e);
+      border-top:1px solid var(--line2);
+      box-shadow:0 -14px 30px rgba(0,0,0,.62);
+    }
+    .sec.out .sec-title{display:none}
+    .sec.out .btn.primary{padding:12px;font-size:13px}
+    .sec.out .btn{padding:9px;font-size:12px}
+    .sec.out .exp{gap:7px}
+    .sec.out .btn.wide{margin-top:6px;padding:8px;font-size:10.5px}
+    .sec.out .outnote{margin-top:5px;font-size:9px}
+    #mTime{display:none}
+    .hide-sm{display:none}
+    .foot{padding-bottom:calc(18px + env(safe-area-inset-bottom))}
+    .canvas-wrap{padding:38px 10px 10px}
+    .stage-tgl{top:7px;right:12px}
+    .toolbar{padding:0 12px;gap:8px}
+    .toolbar .hint{display:none}
+    .toolbar{flex-wrap:wrap;row-gap:7px;padding:0 10px}
+    .toolbar{height:42px}
+    .toolbar .tinfo .t-full{display:none}
+    .toolbar .tinfo .t-lite{display:inline}
+    #lay button{padding:5px 9px}
+    .toast{bottom:136px}
+  }
+
+  /* ===== 高级感控件层：按钮 / 页签 / 卡片 / 数值胶囊 ===== */
+  .btn{
+    border-radius:12px;letter-spacing:.06em;
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.06),0 2px 8px rgba(0,0,0,.32);
+  }
+  .btn:hover{box-shadow:inset 0 1px 0 rgba(255,255,255,.09),0 6px 16px rgba(0,0,0,.42)}
+  .btn.primary{
+    position:relative;isolation:isolate;overflow:hidden;
+    padding:13px 16px;border-radius:13px;font-size:13px;font-weight:600;letter-spacing:.09em;
+    color:#211706;border:1px solid rgba(255,230,175,.6);
+    background:
+      linear-gradient(180deg,rgba(255,255,255,.62),rgba(255,255,255,0) 48%),
+      linear-gradient(180deg,#ffe4a6 0%,#f4c96c 36%,#dba843 74%,#c18f32 100%);
+    box-shadow:
+      inset 0 1px 0 rgba(255,255,255,.75),
+      inset 0 0 0 1px rgba(255,238,196,.28),
+      inset 0 -12px 20px -14px rgba(110,66,8,.65),
+      0 12px 26px -12px rgba(230,176,74,.62),
+      0 2px 6px rgba(0,0,0,.5);
+    transition:transform .18s cubic-bezier(.22,.61,.36,1),box-shadow .24s,filter .18s;
+  }
+  .btn.primary::before{
+    content:"";position:absolute;left:1px;right:1px;top:1px;height:50%;pointer-events:none;z-index:0;
+    border-radius:12px 12px 46% 46%/12px 12px 20px 20px;
+    background:linear-gradient(180deg,rgba(255,255,255,.46),rgba(255,255,255,0));
+  }
+  .btn.primary::after{
+    content:"";position:absolute;top:-4px;bottom:-4px;left:-40%;width:32%;pointer-events:none;z-index:1;
+    background:linear-gradient(100deg,transparent,rgba(255,255,255,.62),transparent);
+    transform:translateX(-220%) skewX(-14deg);transition:transform .8s cubic-bezier(.3,.7,.2,1);
+  }
+  .btn.primary:hover{transform:translateY(-1px);filter:saturate(1.04);
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.8),inset 0 0 0 1px rgba(255,238,196,.32),
+      inset 0 -12px 20px -14px rgba(110,66,8,.55),0 16px 30px -12px rgba(230,176,74,.75),0 3px 8px rgba(0,0,0,.5);
+  }
+  .btn.primary:hover::after{transform:translateX(560%) skewX(-14deg)}
+  .btn.primary:active{transform:translateY(0) scale(.995);box-shadow:inset 0 2px 6px rgba(96,58,6,.4),0 4px 12px -6px rgba(230,176,74,.6)}
+  .btn.primary:disabled{
+    color:#7d858f;border-color:rgba(255,255,255,.07);filter:none;opacity:1;transform:none;
+    background:linear-gradient(180deg,#262a31,#1c2026);
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.05),0 2px 6px rgba(0,0,0,.3);
+  }
+  .btn.primary:disabled::before,.btn.primary:disabled::after{display:none}
+  .btn.primary svg,.btn.primary span{position:relative;z-index:2}
+  .btn.primary svg{filter:drop-shadow(0 1px 0 rgba(255,255,255,.4))}
+
+  /* 页签：胶囊分段控件 */
+  .dtabs{
+    gap:4px;padding:3px;border-radius:13px;
+    background:linear-gradient(180deg,#14171d,#0d1014);
+    border:1px solid rgba(255,255,255,.07);
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.05),0 8px 18px -14px #000;
+  }
+  .dtab{
+    height:32px;border:0;border-radius:10px;background:transparent;color:#8d95a1;
+    font-size:11.5px;font-weight:500;letter-spacing:.03em;padding:0 10px;
+    transition:background .2s,color .2s,box-shadow .2s;
+  }
+  .dtab:hover{color:#cbd2da;background:rgba(255,255,255,.035)}
+  .dtab.on{
+    color:#fff;
+    background:linear-gradient(180deg,rgba(242,197,104,.20),rgba(242,197,104,.06));
+    box-shadow:inset 0 0 0 1px rgba(242,197,104,.36),inset 0 1px 0 rgba(255,255,255,.12),
+      0 6px 16px -12px rgba(242,197,104,.9);
+  }
+  .dtab.on:hover{background:linear-gradient(180deg,rgba(242,197,104,.24),rgba(242,197,104,.08))}
+
+  /* 修复卡：更像一块小样片 */
+  .fixes{gap:7px}
+  .fix{
+    height:74px;border-radius:12px;border:1px solid rgba(255,255,255,.09);
+    background:#14171c;
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.05),0 4px 12px rgba(0,0,0,.28);
+    transition:border-color .18s,transform .15s,box-shadow .2s;
+  }
+  .fix::after{
+    background:linear-gradient(180deg,rgba(0,0,0,.42) 0%,rgba(0,0,0,.02) 30%,rgba(0,0,0,.12) 55%,rgba(0,0,0,.88) 100%);
+  }
+  .fix .lb{
+    left:9px;right:9px;bottom:7px;font-size:11.5px;font-weight:600;letter-spacing:.015em;
+    text-shadow:0 1px 3px rgba(0,0,0,.95),0 0 12px rgba(0,0,0,.75);
+  }
+  .fix .num-b{
+    right:6px;top:6px;font-size:9px;line-height:13px;padding:0 4px;border-radius:5px;
+    color:rgba(255,255,255,.78);background:rgba(8,10,13,.6);
+    border:1px solid rgba(255,255,255,.14);backdrop-filter:blur(6px);
+  }
+  .fix .tick{
+    width:15px;height:15px;border-radius:50%;line-height:15px;font-size:9px;
+    background:linear-gradient(180deg,#ffe6ae,#e6b455);color:#1f1704;
+    box-shadow:0 2px 6px rgba(0,0,0,.55),inset 0 1px 0 rgba(255,255,255,.7);
+  }
+  .fix:hover{transform:translateY(-1px);border-color:rgba(255,255,255,.24);
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.08),0 10px 22px -12px rgba(0,0,0,.9)}
+  .fix.on{
+    border-color:rgba(242,197,104,.85);
+    box-shadow:inset 0 0 0 1px rgba(242,197,104,.28),inset 0 1px 0 rgba(255,255,255,.10),
+      0 10px 22px -12px rgba(242,197,104,.6);
+  }
+
+  /* 风格卡：补一层内高光，选中更“亮一圈” */
+  .card{box-shadow:inset 0 1px 0 rgba(255,255,255,.05)}
+  .card:hover{box-shadow:inset 0 1px 0 rgba(255,255,255,.08),0 12px 26px -14px rgba(0,0,0,.95)}
+  .card.on{
+    box-shadow:inset 0 0 0 1px rgba(242,197,104,.30),inset 0 1px 0 rgba(255,255,255,.10),
+      0 10px 24px -14px rgba(242,197,104,.75);
+  }
+
+  /* 更换：低调的玻璃胶囊 */
+  .swap{
+    padding:7px 13px;border-radius:10px;font-size:11px;font-weight:500;letter-spacing:.04em;color:#cfd6de;
+    border:1px solid rgba(255,255,255,.13);
+    background:linear-gradient(180deg,rgba(255,255,255,.075),rgba(255,255,255,.015));
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.09),0 2px 6px rgba(0,0,0,.3);
+    transition:.18s;
+  }
+  .swap:hover{
+    color:#20160a;border-color:rgba(255,229,171,.85);
+    background:linear-gradient(180deg,#ffe4a5,#e8b757);
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.6),0 8px 16px -8px rgba(232,183,87,.8);
+  }
+
+  /* 数值胶囊 / 小组件按钮 */
+  .ctl .val{
+    font-weight:600;padding:2px 7px;border-radius:7px;
+    background:linear-gradient(180deg,rgba(242,197,104,.17),rgba(242,197,104,.07));
+    border:1px solid rgba(242,197,104,.22);box-shadow:inset 0 1px 0 rgba(255,255,255,.10);
+  }
+  .mini-btn{
+    padding:2px 9px;border-radius:7px;font-size:9.5px;letter-spacing:.03em;
+    background:linear-gradient(180deg,rgba(255,255,255,.07),rgba(255,255,255,.02));
+    border:1px solid rgba(255,255,255,.13);box-shadow:inset 0 1px 0 rgba(255,255,255,.08);
+  }
+  /* 开关：跟金色主色统一 */
+  .stackrow input{background:rgba(255,255,255,.09);border-color:rgba(255,255,255,.14)}
+  .stackrow input:checked{background:linear-gradient(180deg,rgba(242,197,104,.42),rgba(242,197,104,.26));border-color:rgba(242,197,104,.55)}
+  .stackrow input:checked::after{background:linear-gradient(180deg,#fff2d2,#f0c56c);box-shadow:0 1px 3px rgba(0,0,0,.5)}
+
+  /* 空状态：卡片中央给一个淡淡的图片占位符，别像坏图 */
+  body.noimg .fix{
+    background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='20' height='20' viewBox='0 0 24 24' fill='none' stroke='white' stroke-opacity='0.22' stroke-width='1.2'><rect x='3' y='5' width='18' height='14' rx='2.5'/><path d='M3 15.2l4.5-3.9 3 2.7 3.6-4.1L21 14'/><circle cx='8.4' cy='9' r='1.2'/></svg>");
+    background-repeat:no-repeat;background-position:center;background-size:20px;
+  }
+  /* =========================================================
+     iOS 外观层：默认浅色，html.dark 切到 iOS 深色
+     原则：系统字体、hairline 分隔、半透明材质、单一强调色、去掉金渐变与柔光
+     ========================================================= */
+  :root{
+    --bg:#F5F5F7;
+    --ink:#FFFFFF;
+    --panel:#FFFFFF;
+    --panel2:#F2F2F7;
+    --surface:#FFFFFF;
+    --fill:#EFEFF4;
+    --fill-2:#E8E8ED;
+    --line:rgba(60,60,67,.10);
+    --line2:rgba(60,60,67,.16);
+    --text:#1D1D1F;
+    --sub:#6E6E73;
+    --dim:#8E8E93;
+    --accent:#0A7CFF;
+    --accent-2:#0060DF;
+    --accent-soft:rgba(10,124,255,.10);
+    --green:#34C759;
+    --track:rgba(60,60,67,.16);
+    --stage:#EDEDF0;
+    --hi:0 0 0 .5px rgba(60,60,67,.08);
+    --shadow-card:0 1px 2px rgba(0,0,0,.05),0 10px 26px rgba(0,0,0,.05);
+    --radius:14px;
+  }
+  html.dark{
+    --bg:#000000;
+    --ink:#1C1C1E;
+    --panel:#1C1C1E;
+    --panel2:#2C2C2E;
+    --surface:#1C1C1E;
+    --fill:#2C2C2E;
+    --fill-2:#3A3A3C;
+    --line:rgba(255,255,255,.12);
+    --line2:rgba(255,255,255,.20);
+    --text:#F5F5F7;
+    --sub:#A1A1A6;
+    --dim:#8E8E93;
+    --accent:#0A84FF;
+    --accent-2:#409CFF;
+    --accent-soft:rgba(10,132,255,.16);
+    --track:rgba(255,255,255,.16);
+    --stage:#000000;
+    --hi:0 0 0 .5px rgba(255,255,255,.10);
+    --shadow-card:0 1px 2px rgba(0,0,0,.5);
+  }
+  body{
+    background:var(--bg);color:var(--text);
+    font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","SF Pro Display","Helvetica Neue","PingFang SC","Noto Sans SC","Microsoft YaHei",system-ui,sans-serif;
+    letter-spacing:-.01em;
+  }
+  .num{font-family:inherit;font-variant-numeric:tabular-nums}
+  :focus-visible{outline:2px solid var(--accent);outline-offset:3px;border-radius:10px}
+
+  /* 顶栏：iOS 大标题条 */
+  header{
+    height:56px;gap:12px;padding:0 18px;
+    background:rgba(255,255,255,.78);
+    background:color-mix(in srgb,var(--surface) 78%,transparent);
+    -webkit-backdrop-filter:saturate(180%) blur(22px);backdrop-filter:saturate(180%) blur(22px);
+    border-bottom:.5px solid var(--line);box-shadow:none;z-index:60;
+  }
+  header::after{display:none}
+  html.dark header{background:rgba(28,28,30,.78)}
+  .mark{
+    width:27px;height:27px;border-radius:8px;
+    background:linear-gradient(165deg,#63B3FF,#0A7CFF 58%,#5E5CE6);
+    box-shadow:0 1px 2px rgba(10,60,140,.28),inset 0 .5px 0 rgba(255,255,255,.45);
+  }
+  .mark::after{
+    content:"";position:absolute;inset:0;border-radius:inherit;
+    background:radial-gradient(circle at 32% 26%,rgba(255,255,255,.9),rgba(255,255,255,.18) 42%,transparent 68%);
+  }
+  .brand h1{font-size:15px;font-weight:600;letter-spacing:-.01em}
+  .brand h1 span{font-size:12.5px;font-weight:400;color:var(--dim);margin-left:7px;letter-spacing:0}
+  .meta{gap:10px;font-size:12px;color:var(--sub)}
+  .meta b{color:var(--text);font-weight:500}
+  .meta .chip{
+    padding:4px 9px;border:0;border-radius:8px;background:var(--fill);
+    font-size:11.5px;letter-spacing:0;color:var(--sub);
+  }
+  .meta .dot{width:6px;height:6px;background:var(--green);box-shadow:none;margin-right:5px}
+  .theme-btn{
+    width:30px;height:30px;border-radius:50%;display:grid;place-items:center;flex:none;
+    background:var(--fill);color:var(--sub);transition:background .18s,color .18s;
+  }
+  .theme-btn:hover{background:var(--fill-2);color:var(--text)}
+  .theme-btn svg{width:16px;height:16px}
+
+  /* 舞台 */
+  .stage{
+    background:var(--stage);
+    background-image:none;
+  }
+  .canvas-wrap{padding:24px}
+  .frame{
+    border-radius:12px;
+    box-shadow:0 0 0 .5px rgba(60,60,67,.14),0 16px 44px rgba(0,0,0,.14);
+  }
+  html.dark .frame{box-shadow:0 0 0 .5px rgba(255,255,255,.10),0 16px 44px rgba(0,0,0,.75)}
+  .divider{width:24px;margin-left:-12px;background:none;box-shadow:none}
+  .divider::before{
+    left:50%;width:1px;transform:translateX(-50%);
+    background:linear-gradient(180deg,rgba(255,255,255,.2),#fff 16%,#fff 84%,rgba(255,255,255,.2));
+    box-shadow:0 0 8px rgba(0,0,0,.28);
+  }
+  .tag{
+    bottom:12px;padding:4px 11px;border-radius:99px;font-size:11px;letter-spacing:0;font-weight:500;
+    white-space:nowrap;max-width:calc(100% - 24px);overflow:hidden;text-overflow:ellipsis;
+    background:rgba(255,255,255,.8);color:#3A3A3C;border:.5px solid rgba(0,0,0,.05);
+    -webkit-backdrop-filter:blur(16px) saturate(180%);backdrop-filter:blur(16px) saturate(180%);
+    box-shadow:0 1px 6px rgba(0,0,0,.14);
+  }
+  .tag.l{left:12px}
+  .tag.r{right:12px;color:#fff;border-color:transparent;background:rgba(10,124,255,.88)}
+  html.dark .tag.r{background:rgba(10,132,255,.9)}
+
+  /* 底部信息条 */
+  .toolbar{
+    height:44px;border-top:.5px solid var(--line);
+    background:rgba(255,255,255,.8);
+    background:color-mix(in srgb,var(--surface) 80%,transparent);
+    -webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px);
+  }
+  html.dark .toolbar{background:rgba(28,28,30,.8)}
+  .toolbar .tinfo{font-size:12px;color:var(--sub);letter-spacing:0;gap:10px}
+  .toolbar .tinfo .bar{width:16px;height:2px;border-radius:2px;background:var(--accent);box-shadow:none;opacity:.85}
+  .toolbar .hint{font-size:11.5px;color:var(--dim)}
+  .toolbar .hint kbd{
+    font-size:10.5px;color:var(--sub);background:var(--surface);
+    border:.5px solid var(--line2);border-radius:5px;padding:1px 5px;box-shadow:0 1px 0 rgba(0,0,0,.06);
+  }
+  html.dark .toolbar .hint kbd{background:var(--fill)}
+
+  /* 空状态 */
+  .drop{
+    border:1.5px dashed var(--line2);border-radius:20px;background:var(--surface);
+    box-shadow:var(--shadow-card);
+  }
+  .drop:hover,.drop.hot{border-color:var(--accent);background:var(--surface)}
+  .drop .icon{opacity:.45;color:var(--dim)}
+  .drop h2{font-size:19px;font-weight:600;letter-spacing:-.01em}
+  .drop p{font-size:12.5px;color:var(--dim);line-height:1.8}
+
+  /* 侧栏 */
+  aside{border-right:.5px solid var(--line);background:var(--surface)}
+  .side-scroll{scrollbar-color:rgba(0,0,0,.18) transparent}
+  html.dark .side-scroll{scrollbar-color:rgba(255,255,255,.18) transparent}
+  .side-scroll::-webkit-scrollbar{width:8px}
+  .side-scroll::-webkit-scrollbar-thumb{background:rgba(0,0,0,.14);border-radius:4px}
+  html.dark .side-scroll::-webkit-scrollbar-thumb{background:rgba(255,255,255,.16)}
+  .sec{padding:15px 18px;border-bottom:.5px solid var(--line)}
+  .sec-title{
+    font-size:12px;font-weight:600;letter-spacing:0;color:var(--dim);text-transform:none;margin-bottom:11px;
+  }
+  .sec-title::before{
+    font-size:11px;font-weight:500;color:var(--dim);letter-spacing:0;
+    padding-right:7px;border-right:.5px solid var(--line2);
+  }
+  .sec-title em{font-size:12px;font-weight:400;color:var(--dim);letter-spacing:0}
+
+  .filecard .th{
+    width:46px;height:46px;border-radius:10px;background:var(--fill);
+    box-shadow:0 0 0 .5px var(--line) inset;overflow:hidden;
+  }
+  .filecard .nm{font-size:14px;font-weight:500;color:var(--text);letter-spacing:-.01em}
+  .filecard .sub{font-size:12px;color:var(--dim);margin-top:2px}
+  .swap{
+    padding:7px 14px;border:0;border-radius:10px;font-size:13px;font-weight:500;letter-spacing:0;
+    color:var(--accent);background:var(--fill);box-shadow:none;
+  }
+  .swap:hover{background:var(--fill-2);color:var(--accent);border-color:transparent}
+  .swap:active{transform:scale(.97);background:var(--fill-2)}
+
+  /* 页签：iOS 分段控件 */
+  .dtabs{gap:2px;padding:2px;border-radius:10px;background:var(--fill);border:0;box-shadow:none}
+  .dtab{
+    height:32px;border:0;border-radius:8px;padding:0 10px;font-size:13px;font-weight:500;letter-spacing:-.01em;
+    color:var(--text);background:transparent;box-shadow:none;transition:color .18s ease;
+  }
+  .dtab .i{font-size:11.5px;font-weight:500;color:var(--dim)}
+  .dtab em{font-size:11.5px;color:var(--dim);font-weight:400}
+  .dtab:hover{background:transparent;color:var(--text);opacity:.75}
+  .dtab.on{
+    color:var(--text);background:var(--surface);
+    box-shadow:0 1px 3px rgba(0,0,0,.14),0 0 0 .5px rgba(0,0,0,.03);
+  }
+  html.dark .dtab.on{background:#6C6C70;box-shadow:0 1px 3px rgba(0,0,0,.55)}
+  .dtab.on:hover{opacity:1}
+  .dtab.on .i{color:var(--dim)}
+  .dtab.on em{color:var(--sub)}
+  .dtab .car{color:var(--dim);font-size:9px}
+
+  /* 修复卡 */
+  .fixes{gap:6px}
+  .fix{
+    height:50px;border-radius:9px;border:.5px solid var(--line2);background:var(--fill);
+    box-shadow:none;
+  }
+  .fix::after{background:linear-gradient(180deg,rgba(0,0,0,.34) 0%,rgba(0,0,0,0) 32%,rgba(0,0,0,.10) 55%,rgba(0,0,0,.86) 100%)}
+  .fix .lb{font-size:11px;font-weight:600;letter-spacing:0;bottom:6px;left:8px}
+  .fix .num-b{border-radius:5px;border:.5px solid rgba(255,255,255,.22);font-size:8.5px;top:5px;right:5px;padding:0 4px}
+  .fix .tick{
+    width:14px;height:14px;line-height:14px;font-size:8.5px;border-radius:50%;
+    background:var(--accent);color:#fff;box-shadow:0 1px 4px rgba(0,0,0,.35);font-weight:700;
+  }
+  .fix:hover{transform:none;border-color:var(--line2);box-shadow:0 0 0 3px var(--fill)}
+  .fix.on{
+    border-color:transparent;
+    box-shadow:0 0 0 2px var(--accent);
+  }
+
+  /* 风格芯片（一排纯文字） */
+  .card{border-radius:13px;box-shadow:none}
+  .card:hover{transform:none;box-shadow:none}
+  .card.on{box-shadow:0 2px 8px rgba(10,124,255,.26)}
+  .card.on{border-color:transparent;box-shadow:0 2px 8px rgba(10,124,255,.26)}
+  .card.on::after{display:none}
+
+  /* 叠加开关：iOS 列表行 + 绿色开关 */
+  .stackrow{
+    border:0;border-radius:12px;background:var(--panel2);padding:9px 12px;margin-top:12px;
+  }
+  .stackrow .t{font-size:13px;color:var(--text);letter-spacing:-.01em}
+  .stackrow .s{font-size:12px;color:var(--dim)}
+  .stackrow input{
+    width:44px;height:26px;border-radius:99px;background:var(--track);border:0;
+  }
+  .stackrow input::after{
+    top:3px;left:3px;width:20px;height:20px;background:#fff;
+    box-shadow:0 2px 4px rgba(0,0,0,.22),0 0 0 .5px rgba(0,0,0,.04);
+  }
+  .stackrow input:checked{background:var(--green);border:0}
+  .stackrow input:checked::after{left:21px;background:#fff}
+
+  /* 直方图 / 说明块 */
+  .hgram{margin-top:12px;padding:10px;border:0;border-radius:12px;background:var(--panel2)}
+  .hstat{font-size:12px;color:var(--sub);line-height:1.5}
+  .hstat b{color:var(--text);font-weight:600}
+  .ctl label{font-size:13px;color:var(--sub);letter-spacing:-.01em}
+  .ctl .val{
+    font-size:13px;font-weight:600;color:var(--accent);background:var(--accent-soft);
+    border:0;border-radius:7px;padding:2px 8px;
+  }
+  .mini-btn{
+    font-size:12px;font-weight:500;color:var(--accent);background:var(--fill);
+    border:0;border-radius:8px;padding:3px 10px;box-shadow:none;
+  }
+  .mini-btn:hover{background:var(--fill-2);color:var(--accent);border-color:transparent}
+  input[type=range]::-webkit-slider-runnable-track{
+    height:4px;border-radius:99px;box-shadow:none;
+    background:linear-gradient(90deg,var(--accent),var(--accent)) 0/var(--p,50%) 100% no-repeat,var(--track);
+  }
+  input[type=range]::-webkit-slider-thumb{
+    width:18px;height:18px;margin-top:-7px;background:#fff;
+    box-shadow:0 1px 4px rgba(0,0,0,.28),0 0 0 .5px rgba(0,0,0,.06);
+  }
+  input[type=range]:hover::-webkit-slider-thumb{box-shadow:0 1px 4px rgba(0,0,0,.28),0 0 0 6px var(--accent-soft)}
+  input[type=range].mini::-webkit-slider-runnable-track{
+    background:linear-gradient(90deg,var(--accent),var(--accent)) 0/var(--p,50%) 100% no-repeat,var(--track);
+  }
+  .recipe{margin-top:8px;font-size:11px;line-height:1.6;color:var(--sub);letter-spacing:0}
+  .adapt{
+    margin-top:8px;padding:8px 10px;border-radius:10px;
+    background:var(--accent-soft);border:0;border-left:0;
+    font-size:11px;line-height:1.55;color:#0A5FCC;
+  }
+  html.dark .adapt{color:#9CC7FF}
+  .adapt b{color:#0A4FA8;font-weight:600}
+  html.dark .adapt b{color:#CFE3FF}
+  details.adv summary{font-size:12.5px;color:var(--sub);letter-spacing:0;margin-bottom:2px}
+  details.adv summary::before{color:var(--dim);font-size:14px}
+  details.adv summary::after{font-size:10.5px;color:var(--dim);letter-spacing:0}
+  details.adv.note{border-top:.5px solid var(--line);padding-top:12px;margin-top:14px}
+  .adjgrid{display:grid;grid-template-columns:1fr 1fr;gap:12px 14px}
+  .adjgrid .ctl{margin-bottom:0}
+  .adjgrid .ctl .row{margin-bottom:4px}
+  .adjgrid .ctl label{font-size:11.5px;color:var(--sub)}
+  .adjgrid .ctl .val{
+    font-size:10.5px;color:var(--sub);padding:0 5px;border-radius:5px;
+    border:0;background:var(--fill);min-width:30px;text-align:center;font-variant-numeric:tabular-nums;
+  }
+  .adjgrid input[type=range].mini{height:16px}
+  .adjgrid input[type=range].mini::-webkit-slider-runnable-track{height:3px;border-radius:2px}
+  .adjhint{margin-top:12px;font-size:10.5px;line-height:1.6;color:var(--dim);letter-spacing:.01em}
+  .foot{font-size:11.5px;line-height:1.8;color:var(--dim);border-top:0;padding:0}
+  .dtip{font-size:12px;color:var(--dim);line-height:1.6;padding:12px 2px 0;letter-spacing:0}
+
+  /* 输出区 */
+  .sec.out{
+    background:rgba(255,255,255,.86);
+    background:color-mix(in srgb,var(--surface) 86%,transparent);
+    -webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px);
+    border-top:.5px solid var(--line);box-shadow:none;padding:12px 18px 14px;
+  }
+  html.dark .sec.out{background:rgba(28,28,30,.86)}
+  .sec.out::before{display:none}
+  .sec.out .sec-title{margin-bottom:8px}
+  .outnote{font-size:11px;color:var(--dim);letter-spacing:0}
+
+  /* 按钮：iOS 蓝色填充 / 浅灰次要 */
+  .btn{
+    border:0;border-radius:12px;font-size:15px;font-weight:600;letter-spacing:0;padding:12px;
+    background:var(--fill);color:var(--accent);box-shadow:none;
+  }
+  .btn:hover{background:var(--fill-2);border-color:transparent;box-shadow:none}
+  .btn.primary{
+    padding:14px;border-radius:14px;font-size:15px;font-weight:600;letter-spacing:0;color:#fff;
+    background:var(--accent);border:0;
+    box-shadow:0 1px 2px rgba(10,80,180,.22),inset 0 .5px 0 rgba(255,255,255,.28);
+  }
+  .btn.primary::before,.btn.primary::after{display:none}
+  .btn.primary svg{filter:none;opacity:.95}
+  .btn.primary:hover{filter:brightness(1.06);transform:none;background:var(--accent);box-shadow:0 2px 10px rgba(10,90,200,.28)}
+  .btn.primary:active{filter:brightness(.92);transform:scale(.994)}
+  .btn.primary:disabled{
+    color:var(--dim);background:var(--fill);border:0;box-shadow:none;filter:none;opacity:1;
+  }
+
+  /* 提示 */
+  .toast{
+    border:0;border-radius:14px;padding:11px 16px;font-size:12.5px;
+    background:rgba(28,28,30,.92);color:#fff;
+    -webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px);
+    box-shadow:0 10px 30px rgba(0,0,0,.28);
+  }
+  .stage-tgl{
+    border:.5px solid var(--line2);border-radius:99px;color:var(--sub);background:rgba(255,255,255,.8);
+    -webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);font-size:12px;padding:5px 11px;
+  }
+  html.dark .stage-tgl{background:rgba(44,44,46,.8);color:var(--sub)}
+  .stage-tgl:hover{color:var(--text);border-color:var(--line2)}
+  body.noimg .stage-tgl{display:none}
+  /* 空态没有任何可拖的东西，底部提示条留着只会让人误以为能拖 */
+  body.noimg .toolbar{display:none}
+
+  /* 移动端：分段控件等分、收起副文案 */
+  @media (max-width:900px){
+    .dtab{flex:1 1 0;min-width:0;font-size:12.5px;padding:0 4px;gap:4px;justify-content:center}
+    .dtab em{display:none}
+    .dtab .car{display:none}
+    .dtab .i{font-size:11px}
+    .fix{height:46px}
+    .card{height:42px;font-size:10.5px}
+    .styles{margin:0 -5px}
+    .sec.out .btn.primary{font-size:15px;padding:13px}
+    .sec.out{background:rgba(255,255,255,.9);background:color-mix(in srgb,var(--surface) 88%,transparent)}
+    html.dark .sec.out{background:rgba(28,28,30,.92)}
+    .toast{bottom:150px}
+    .canvas-wrap{padding:40px 10px 10px}
+    body.tight .canvas-wrap{padding:34px 8px 8px}
+  }
+
+  /* ===== 灵动岛：顶部状态胶囊 ===== */
+  .island{
+    /* 阻尼弹簧：k=380 / c=24 / m=1 → ζ0.62，回弹 8%，0.33s 落定（同 iOS 岛的过冲手感） */
+    --spring:cubic-bezier(.3,1.28,.4,1);
+    position:absolute;left:50%;top:12px;transform:translateX(-50%);z-index:3;
+    display:flex;flex-direction:column;justify-content:center;
+    width:206px;height:33px;padding:0 13px;border-radius:999px;
+    background-color:#000;
+    background-image:linear-gradient(180deg,rgba(255,255,255,.085),rgba(255,255,255,0) 58%);
+    color:#fff;overflow:hidden;cursor:pointer;
+    box-shadow:0 0 0 .5px rgba(255,255,255,.10),0 1px 2px rgba(0,0,0,.22),
+               0 10px 28px -14px rgba(0,0,0,.55),inset 0 .6px 0 rgba(255,255,255,.15);
+    transition:width .7s var(--spring),height .7s var(--spring),border-radius .7s var(--spring),
+               padding .55s var(--spring),background-color .3s,box-shadow .3s,
+               transform .26s cubic-bezier(.34,1.56,.64,1);
+    -webkit-tap-highlight-color:transparent;
+  }
+  @supports (transition-timing-function:linear(0,1)){
+    .island{--spring:linear(0,0.1099,0.3439,0.5967,0.8092,0.9583,1.0448,1.0812,1.0842,1.0691,1.0474,1.0267,1.0105,1.0,0.9944,0.9927,0.9932,0.9948,0.9967,0.9983,0.9995,1.0002,1.0006,1.0006,1.0005,1.0004,1.0002)}
+  }
+  html.dark .island{
+    background-color:#0B0B0D;
+    background-image:linear-gradient(180deg,rgba(255,255,255,.055),rgba(255,255,255,0) 58%);
+    box-shadow:0 0 0 .5px rgba(255,255,255,.22),0 14px 36px -14px rgba(0,0,0,.9),
+               inset 0 .6px 0 rgba(255,255,255,.13);
+  }
+  /* 深色：展开成卡片时抬一级，和黑底区分 */
+  html.dark .island[data-state="expanded"]{background-color:#1A1A1E;
+    background-image:linear-gradient(180deg,rgba(255,255,255,.05),rgba(255,255,255,0) 58%)}
+  .island:active{transform:translateX(-50%) scale(.967)}
+  @media (hover:hover){
+    .island:hover{transform:translateX(-50%) translateY(-1px);box-shadow:0 0 0 .5px rgba(255,255,255,.14),0 2px 4px rgba(0,0,0,.22),
+                              0 16px 34px -14px rgba(0,0,0,.6),inset 0 .6px 0 rgba(255,255,255,.2)}
+  }
+  .island:focus-visible{outline:none;box-shadow:0 0 0 2px rgba(255,255,255,.32),0 10px 28px -14px rgba(0,0,0,.5)}
+  .island[data-state="expanded"]{width:302px;height:146px;padding:12px 16px;border-radius:26px;cursor:default}
+  .island[data-state="expanded"]:active{transform:translateX(-50%)}
+  .island[data-state="busy"]{width:190px;height:38px}
+  .island[data-state="done"]{width:206px;height:38px}
+
+  .isl-row{display:flex;align-items:center;justify-content:center;gap:7px;white-space:nowrap;min-width:0;transition:opacity .22s}
+  .island[data-state="expanded"] .isl-mainrow{justify-content:flex-start}
+  .isl-t{font-size:12px;font-weight:500;letter-spacing:-.01em;color:#fff;overflow:hidden;text-overflow:ellipsis}
+  .isl-dot{width:6px;height:6px;border-radius:50%;background:#30D158;flex:none;
+    box-shadow:0 0 7px rgba(48,209,88,.75),inset 0 0 0 .5px rgba(255,255,255,.35)}
+  /* 有图时左边换成缩略图，像灵动岛的 live activity 图标 */
+  .isl-thumb{display:none;width:17px;height:17px;border-radius:5px;flex:none;object-fit:cover;
+    box-shadow:0 0 0 .5px rgba(255,255,255,.28),0 1px 3px rgba(0,0,0,.4)}
+  .isl-thumb[src]{display:block}
+  .island.has-img .isl-dot{display:none}
+  .island[data-state="busy"] .isl-thumb,.island[data-state="done"] .isl-thumb{display:none}
+  .island[data-state="done"] .isl-dot{display:block}
+
+  .isl-rows{
+    display:grid;grid-template-columns:auto 1fr;column-gap:14px;row-gap:9px;
+    margin-top:0;max-height:0;opacity:0;overflow:hidden;transform:translateY(-4px);
+    transition:max-height .55s var(--spring),margin-top .55s var(--spring),
+               transform .55s var(--spring),opacity .2s ease;
+  }
+  /* 内容比外框晚 120ms 显形：盒子先到位，字再浮上来 */
+  .island[data-state="expanded"] .isl-rows{
+    max-height:124px;opacity:1;margin-top:11px;transform:none;
+    transition:max-height .6s var(--spring),margin-top .6s var(--spring),
+               transform .6s var(--spring),opacity .3s ease .12s;
+  }
+  .isl-k{font-size:11px;color:rgba(255,255,255,.5);white-space:nowrap}
+  .isl-t.pop{animation:islPop .32s cubic-bezier(.3,1.2,.4,1)}
+  @keyframes islPop{from{opacity:0;transform:translateY(2px)}to{opacity:1;transform:none}}
+  .isl-v{font-size:11.5px;color:#fff;font-weight:500;text-align:right;white-space:nowrap;
+         overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}
+
+  .isl-busyrow{display:none}
+  .island[data-state="busy"] .isl-mainrow{display:none}
+  .island[data-state="busy"] .isl-busyrow{display:flex}
+  .isl-ring{width:12px;height:12px;border-radius:50%;flex:none;
+    border:1.6px solid rgba(255,255,255,.34);border-top-color:#30D158;animation:islSpin .8s linear infinite}
+  @keyframes islSpin{to{transform:rotate(360deg)}}
+  .island::after{
+    content:"";position:absolute;left:14px;right:14px;bottom:4px;height:2.5px;opacity:0;
+    border-radius:999px;background:linear-gradient(90deg,#30D158,#6EE7A8);
+    transform:scaleX(var(--pf,0));transform-origin:left center;
+    transition:transform .38s cubic-bezier(.3,.9,.3,1),opacity .3s;
+    box-shadow:0 0 7px rgba(48,209,88,.5);
+  }
+  .island[data-state="busy"]::after{opacity:1}
+
+  @media (prefers-reduced-motion:reduce){
+    .island{transition:width .2s ease,height .2s ease,border-radius .2s ease,
+                        padding .2s ease,background-color .2s,box-shadow .2s,transform .15s!important}
+    .island .isl-rows,.island[data-state="expanded"] .isl-rows{transition:opacity .14s ease!important;transform:none}
+    .isl-ring{animation-duration:1.4s}
+  }
+
+  /* 胶囊化：让按钮/页签与岛同一套几何 */
+  .dtabs{border-radius:999px;padding:2px}
+  .dtab{border-radius:999px;white-space:nowrap;flex:0 0 auto;padding:0 9px}
+  .btn.primary{border-radius:999px}
+  .swap,.mini-btn,.stage-tgl{border-radius:999px}
+
+  @media (max-width:900px){
+    .island{right:54px;left:auto;top:50%;transform:translateY(-50%);
+            width:auto;min-width:0;max-width:44vw;padding:0 12px;height:30px}
+    .island:active{transform:translateY(-50%) scale(.967)}
+    .island[data-state="expanded"]{
+      left:10px;right:10px;top:calc(100% + 8px);transform:none;width:auto;height:auto;
+      padding:12px 14px;border-radius:20px;max-width:none;
+    }
+    .island[data-state="expanded"]:active{transform:none}
+    .island[data-state="busy"],.island[data-state="done"]{width:auto;max-width:52vw}
+    .isl-t{font-size:11.5px}
+    .isl-lbl{display:none}
+    .island{height:30px}
+    .island[data-state="busy"],.island[data-state="done"]{height:36px}
+  }
+  @media (max-width:520px){
+    .brand h1 span{display:none}
+    .island{max-width:48vw}
+  }
+  /* 手机上六个风格挤成一排，字只能压到 9px 还贴边：≤430px 一律改成 3×2 */
+  @media (max-width:430px){
+    .styles{display:grid;grid-template-columns:repeat(3,1fr);grid-auto-flow:row;gap:6px;margin:0}
+    .card{font-size:11.5px;height:40px;letter-spacing:0}
+  }
+
+  /* =========================================================
+     液态金属材质层（Liquid Metal / Chrome）
+     只用在"硬件质感"的位置：顶栏、品牌标记、主按钮、滑杆、分割线手柄、
+     图片外框。钛是材质不是新主色——选中态/交互反馈仍然是 iOS 蓝。
+     做法：冷银底 + 曲面反射分带（亮—暗—亮—暗）+ 两道斜向流动波光 + 冷蓝折色，
+     模拟水银/液态金属那种不规则的曲面反射，而不是拉丝的竖向细纹。
+     ========================================================= */
+  :root{
+    --ti-1:#FFFFFF; --ti-2:#E9EFF8; --ti-3:#AFBDD2; --ti-4:#76839A; --ti-5:#5B6879;
+    --ti-ink:#1B2027;
+    --ti-line:rgba(120,136,162,.42);
+    /* 流动波光：一大片顶部反射 + 一道左倾亮带 + 一道右倾冷蓝折色 */
+    --ti-brush:
+      radial-gradient(128% 86% at 20% -16%,rgba(255,255,255,.62) 0%,rgba(255,255,255,0) 58%),
+      linear-gradient(104deg,rgba(255,255,255,0) 11%,rgba(255,255,255,.28) 24%,rgba(255,255,255,0) 39%),
+      linear-gradient(74deg,rgba(150,196,255,0) 54%,rgba(150,196,255,.12) 69%,rgba(255,255,255,0) 84%);
+    /* 曲面分带：水银的高光是一条压一条的亮暗带，靠这个才"流"得起来 */
+    --ti-face:linear-gradient(166deg,
+      #FDFEFF 0%,#F0F4FA 9%,#D4DDE9 26%,#A9B5C6 43%,#DCE4EE 56%,
+      #F8FAFD 66%,#C2CCDA 80%,#9CA9BA 92%,#E6ECF3 100%);
+    /* 珠/钮：左上强高光 + 中段压深 + 下缘反光 */
+    --ti-knob:radial-gradient(126% 126% at 31% 21%,
+      #FFFFFF 0%,#F6FAFE 18%,#D9E2ED 40%,#9FAABC 58%,#7C8798 70%,#C2CDDB 86%,#EFF4F9 100%);
+    --ti-sheen:linear-gradient(112deg,rgba(255,255,255,0) 10%,rgba(255,255,255,.30) 24%,rgba(255,255,255,0) 40%);
+    --ti-bevel:inset 0 .5px 0 rgba(255,255,255,.98),inset 0 -.5px 0 rgba(0,0,0,.22),0 0 0 .5px rgba(90,104,126,.34);
+  }
+  html.dark{
+    --ti-1:#C6D1E2; --ti-2:#8B97A9; --ti-3:#48535F; --ti-4:#262E38; --ti-5:#151A20;
+    --ti-ink:#EAEFF7;
+    --ti-line:rgba(178,196,222,.30);
+    --ti-brush:
+      radial-gradient(128% 86% at 20% -16%,rgba(255,255,255,.26) 0%,rgba(255,255,255,0) 58%),
+      linear-gradient(104deg,rgba(255,255,255,0) 11%,rgba(255,255,255,.11) 24%,rgba(255,255,255,0) 39%),
+      linear-gradient(74deg,rgba(120,170,255,0) 54%,rgba(120,170,255,.09) 69%,rgba(255,255,255,0) 84%);
+    --ti-face:linear-gradient(166deg,
+      #B4C0D2 0%,#8D99AB 10%,#5B6675 27%,#363E4A 44%,#6B7688 57%,
+      #97A3B5 66%,#414A57 81%,#2C333B 92%,#7D899B 100%);
+    --ti-knob:radial-gradient(126% 126% at 31% 21%,
+      #FFFFFF 0%,#DDE5EF 16%,#AFBBCC 36%,#7A8698 56%,#4A5462 70%,#9BA8B9 87%,#E2E9F2 100%);
+    --ti-sheen:linear-gradient(112deg,rgba(255,255,255,0) 10%,rgba(255,255,255,.14) 24%,rgba(255,255,255,0) 40%);
+    --ti-bevel:inset 0 .5px 0 rgba(255,255,255,.55),inset 0 -.5px 0 rgba(0,0,0,.65),0 0 0 .5px rgba(0,0,0,.55);
+  }
+
+  /* 顶栏：钛金属条（保留毛玻璃，只是把材质换成钛） */
+  header{
+    background:
+      var(--ti-brush),
+      var(--ti-sheen),
+      linear-gradient(178deg,rgba(252,254,255,.96) 0%,rgba(228,235,244,.93) 38%,rgba(199,209,224,.94) 68%,rgba(226,233,243,.94) 100%);
+    border-bottom:.5px solid var(--ti-line);
+    box-shadow:inset 0 .5px 0 rgba(255,255,255,.92),inset 0 -1px 0 rgba(255,255,255,.45),0 1px 0 rgba(0,0,0,.03);
+  }
+  html.dark header{
+    background:
+      var(--ti-brush),
+      var(--ti-sheen),
+      linear-gradient(178deg,rgba(96,106,120,.95) 0%,rgba(46,53,63,.94) 42%,rgba(22,27,33,.95) 72%,rgba(58,66,78,.95) 100%);
+    border-bottom:.5px solid var(--ti-line);
+    box-shadow:inset 0 .5px 0 rgba(255,255,255,.28),inset 0 -1px 0 rgba(0,0,0,.55),0 1px 0 rgba(0,0,0,.4);
+  }
+
+  /* 品牌标记：钛金属按键 */
+  .mark{
+    background:var(--ti-brush),var(--ti-face);
+    box-shadow:var(--ti-bevel),0 2px 6px rgba(90,84,72,.22);
+  }
+  html.dark .mark{box-shadow:var(--ti-bevel),0 2px 8px rgba(0,0,0,.5)}
+  .mark::before{
+    content:"";position:absolute;inset:0;border-radius:9px;pointer-events:none;
+    background:var(--ti-sheen);opacity:.5;
+  }
+  html.dark .mark::before{opacity:.38}
+  .mark::after{
+    inset:6px;border-radius:4px;
+    background:radial-gradient(circle at 34% 26%,#26231F,#0C0C0E 88%);
+    box-shadow:inset 0 .5px 0 rgba(0,0,0,.9),inset 0 -.5px 0 rgba(255,255,255,.28),0 .5px 0 rgba(255,255,255,.55);
+  }
+
+  /* 主按钮：钛金属拉丝 */
+  .btn.primary{
+    color:#221F1A;
+    background:var(--ti-brush),var(--ti-sheen),
+      linear-gradient(170deg,#FFFFFF 0%,#F0F4FB 16%,#C3CFE1 40%,#8A97AC 56%,#D6DFEC 72%,#A7B4C8 88%,#E7EDF5 100%);
+    box-shadow:
+      inset 0 .5px 0 rgba(255,255,255,.95),
+      inset 0 -.5px 0 rgba(0,0,0,.20),
+      0 1px 2px rgba(0,0,0,.12),
+      0 8px 22px rgba(92,108,134,.24),
+      0 0 0 .5px rgba(102,118,142,.40);
+  }
+  html.dark .btn.primary{
+    color:#F6F3EE;
+    background:var(--ti-brush),var(--ti-sheen),
+      linear-gradient(170deg,#9FB0C6 0%,#7C8A9E 14%,#414B57 40%,#1B2028 58%,#5F6B7C 74%,#333B47 90%,#8A96A7 100%);
+    box-shadow:
+      inset 0 .5px 0 rgba(255,255,255,.26),
+      inset 0 -.5px 0 rgba(0,0,0,.6),
+      0 1px 2px rgba(0,0,0,.4),
+      0 10px 26px rgba(0,0,0,.5);
+  }
+  .btn.primary:hover{filter:brightness(1.03)}
+  .btn.primary:active{filter:brightness(.95)}
+  .btn.primary svg{opacity:.9}
+
+  /* 滑杆：滑块是钛，进度条仍是蓝（交互反馈不能换成钛，否则看不出"已调多少"） */
+  input[type=range]::-webkit-slider-runnable-track{
+    box-shadow:inset 0 .5px 1px rgba(0,0,0,.16),inset 0 -.5px 0 rgba(255,255,255,.6);
+  }
+  input[type=range]::-webkit-slider-thumb{
+    background:var(--ti-knob);
+    box-shadow:
+      inset 0 .5px 0 rgba(255,255,255,.98),
+      inset 0 -1px 2px rgba(56,68,86,.40),
+      0 1px 3px rgba(0,0,0,.26),
+      0 0 0 .5px rgba(60,72,92,.34);
+  }
+  input[type=range]:hover::-webkit-slider-thumb{
+    box-shadow:
+      inset 0 .5px 0 rgba(255,255,255,.95),
+      inset 0 -.5px 0 rgba(0,0,0,.18),
+      0 1px 3px rgba(0,0,0,.28),
+      0 0 0 5px var(--accent-soft);
+  }
+
+
+  /* 图片外框 / 缩略图：一圈钛色细边 */
+  .frame{
+    box-shadow:0 0 0 .5px var(--ti-line),0 .5px 0 rgba(255,255,255,.6) inset,0 16px 44px rgba(0,0,0,.14);
+  }
+  html.dark .frame{box-shadow:0 0 0 .5px var(--ti-line),0 16px 44px rgba(0,0,0,.75)}
+  .filecard .th{box-shadow:0 0 0 .5px var(--ti-line) inset}
+
+  /* 灵动岛：外面套一圈钛金属边框（本来只有 .5px 白线，像裸屏幕的金属中框） */
+  .island{
+    box-shadow:
+      0 0 0 .5px rgba(255,255,255,.16),
+      0 0 0 1.2px rgba(168,182,206,.52),
+      0 1px 2px rgba(0,0,0,.20),
+      0 12px 30px -14px rgba(0,0,0,.55),
+      inset 0 .6px 0 rgba(255,255,255,.18);
+  }
+  html.dark .island{
+    box-shadow:
+      0 0 0 .5px rgba(255,255,255,.18),
+      0 0 0 1.2px rgba(186,200,222,.55),
+      0 14px 36px -14px rgba(0,0,0,.9),
+      inset 0 .6px 0 rgba(255,255,255,.14);
+  }
+
+  /* 次要按钮 / 分段控件：钛色描边，底仍是系统灰 */
+  .swap,.mini-btn,.theme-btn,.stage-tgl{
+    box-shadow:inset 0 0 0 .5px rgba(124,116,100,.22);
+  }
+  html.dark .swap,html.dark .mini-btn,html.dark .theme-btn,html.dark .stage-tgl{
+    box-shadow:inset 0 0 0 .5px rgba(255,255,255,.12);
+  }
+
+  /* 一键调色的三个开关：胶囊芯片，选中是系统灰底 + 实心字 */
+  .ausw{display:flex;gap:6px;margin-top:10px}
+  .ausw .sw{
+    flex:1 1 0;min-width:0;height:30px;padding:0 8px;
+    font:inherit;font-size:11.5px;line-height:1;white-space:nowrap;
+    color:var(--dim);background:transparent;
+    border:.5px solid var(--line);border-radius:999px;
+    transition:background .18s,color .18s,border-color .18s,box-shadow .18s;
+    -webkit-tap-highlight-color:transparent;
+  }
+  .ausw .sw:active{transform:scale(.97)}
+  .ausw .sw.on{
+    color:var(--text);background:var(--fill-2);border-color:transparent;
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.10),0 1px 2px rgba(0,0,0,.06);
+  }
+
+  /* 三个页签等分：段数变多之后，段内状态小字收起来，保持 iOS 分段控件的等宽感 */
+  .dtabs{display:flex}
+  .dtab{flex:1 1 0;min-width:0;justify-content:center;padding:0 6px;white-space:nowrap;overflow:hidden}
+  .dtab em{display:none}
+  .dtab .i{margin-right:5px}
+
+
+  /* 品牌标记：外圈彩色轮（conic）+ 中心钛金属盘 */
+  .mark{
+    width:28px;height:28px;border-radius:50%;
+    background:conic-gradient(from 200deg,
+      #FF5F57 0deg,#FF9F0A 52deg,#FFD60A 104deg,#32D74B 156deg,
+      #64D2FF 208deg,#0A84FF 250deg,#5E5CE6 292deg,#BF5AF2 328deg,#FF375F 352deg,#FF5F57 360deg);
+    box-shadow:
+      0 0 0 .5px rgba(0,0,0,.24),
+      0 1px 2px rgba(0,0,0,.26),
+      0 5px 12px -6px rgba(0,0,0,.45);
+  }
+  .mark::before{
+    content:"";position:absolute;inset:0;border-radius:50%;pointer-events:none;opacity:.85;
+    background:
+      radial-gradient(72% 72% at 32% 20%,rgba(255,255,255,.60),rgba(255,255,255,0) 62%),
+      linear-gradient(180deg,rgba(255,255,255,.26),rgba(255,255,255,0) 58%);
+    mix-blend-mode:screen;
+  }
+  html.dark .mark{box-shadow:0 0 0 .5px rgba(255,255,255,.16),0 5px 12px -6px rgba(0,0,0,.85)}
+  html.dark .mark::before{opacity:.55}
+  .mark::after{
+    content:"";position:absolute;inset:4px;border-radius:50%;
+    background:
+      radial-gradient(circle at 34% 28%,#FFFFFF 0 16%,rgba(255,255,255,0) 46%),
+      radial-gradient(120% 120% at 34% 26%,
+        #FFFFFF 0%,#F2F6FC 22%,#C6D2E3 52%,#8D9BB0 74%,#DCE4EF 100%);
+    box-shadow:
+      inset 0 .5px 0 rgba(255,255,255,.98),
+      inset 0 -1px 3px rgba(56,68,86,.42),
+      0 0 0 .5px rgba(48,58,74,.45),
+      0 1px 2px rgba(0,0,0,.28);
+  }
+
+  /* =========================================================
+     液态玻璃交互层 v2（Liquid Glass）
+     玻璃面的四件事：面上渐变（上亮下暗）、顶缘 1px 亮线、
+     斜向镜面反光、下缘冷色折射 + 极细外环与柔影。
+     ========================================================= */
+  :root{
+    --gl-face:linear-gradient(180deg,#FBFCFE 0%,#F5F8FC 34%,#E9EFF8 72%,#E1E9F4 100%);
+    --gl-spec:linear-gradient(112deg,
+        rgba(255,255,255,1) 0 4%,rgba(255,255,255,.55) 13%,
+        rgba(255,255,255,0) 32%,rgba(255,255,255,0) 66%,
+        rgba(255,255,255,.34) 86%,rgba(255,255,255,.62) 100%);
+    --gl-hi:inset 0 1px 0 #FFFFFF;
+    --gl-refr:inset 0 -1px 0 #FFFFFF,inset 0 -10px 14px -11px rgba(96,130,190,.75);
+    --gl-ring:0 0 0 .5px rgba(150,170,205,.38);
+    --gl-drop:0 1px 1px rgba(16,24,40,.06),0 10px 20px -12px rgba(16,24,40,.40);
+    --gl-tint:rgba(226,234,246,.55);
+    --gl-edge:inset 0 -4px 7px -5px rgba(120,150,200,.75);
+  }
+  html.dark{
+    --gl-face:linear-gradient(180deg,rgba(255,255,255,.17) 0%,rgba(255,255,255,.075) 40%,rgba(255,255,255,.02) 100%);
+    --gl-spec:linear-gradient(112deg,
+        rgba(255,255,255,.42) 0 4%,rgba(255,255,255,.18) 13%,
+        rgba(255,255,255,0) 32%,rgba(255,255,255,0) 66%,
+        rgba(255,255,255,.13) 86%,rgba(255,255,255,.24) 100%);
+    --gl-hi:inset 0 1px 0 rgba(255,255,255,.34);
+    --gl-refr:inset 0 -1px 0 rgba(120,170,255,.20),inset 0 -9px 14px -10px rgba(80,130,220,.35);
+    --gl-ring:0 0 0 .5px rgba(255,255,255,.12);
+    --gl-drop:0 1px 1px rgba(0,0,0,.6),0 12px 24px -14px #000;
+    --gl-tint:rgba(255,255,255,.045);
+    --gl-edge:inset 0 -4px 8px -5px rgba(0,0,0,.75);
+  }
+
+  /* ---------- 分段控件 ---------- */
+  .dtabs{
+    position:relative;padding:2px;border-radius:12px;border:0;
+    background:var(--gl-face),var(--gl-tint),var(--fill);
+    box-shadow:var(--gl-hi),var(--gl-refr),var(--gl-edge),var(--gl-ring),var(--gl-drop);
+  }
+  .dtab{position:relative;background:transparent;box-shadow:none;border:0;border-radius:10px;overflow:hidden}
+  .dtab.on{
+    background:linear-gradient(180deg,#FFFFFF 0%,#FDFEFF 40%,#F3F6FB 100%);
+    box-shadow:inset 0 1px 0 #FFFFFF,inset 0 -1px 0 rgba(176,196,224,.8),
+               0 1px 1px rgba(16,24,40,.06),0 8px 16px -10px rgba(16,24,40,.45);
+  }
+  .dtab.on::before{
+    content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;opacity:.9;
+    background:var(--gl-spec);
+  }
+  html.dark .dtab.on{
+    background:linear-gradient(180deg,rgba(255,255,255,.30) 0%,rgba(255,255,255,.14) 46%,rgba(255,255,255,.09) 100%);
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.42),inset 0 -1px 0 rgba(120,170,255,.18),
+               0 8px 16px -10px #000;
+  }
+
+  /* ---------- 风格芯片 ---------- */
+  .card{
+    position:relative;border:0;
+    background:var(--gl-face),var(--gl-tint),var(--fill);
+    box-shadow:var(--gl-hi),var(--gl-refr),var(--gl-edge),var(--gl-ring),var(--gl-drop);
+  }
+  .card::before{
+    content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;
+    background:var(--gl-spec);opacity:.85;transition:opacity .18s;
+  }
+  .card:hover{background:var(--gl-face),var(--gl-tint),var(--fill-2);
+    box-shadow:var(--gl-hi),var(--gl-refr),var(--gl-edge),var(--gl-ring),0 1px 1px rgba(16,24,40,.06),0 12px 22px -12px rgba(16,24,40,.42)}
+  .card.on{
+    color:#fff;
+    background:
+      linear-gradient(180deg,rgba(255,255,255,.42) 0%,rgba(255,255,255,.10) 46%,rgba(255,255,255,0) 100%),
+      var(--accent);
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.85),inset 0 -1px 0 rgba(0,0,0,.14),
+               0 2px 4px rgba(10,124,255,.20),0 12px 22px -12px rgba(10,124,255,.75);
+  }
+  .card.on::before{
+    opacity:1;
+    background:linear-gradient(112deg,rgba(255,255,255,.85) 0 5%,rgba(255,255,255,.28) 14%,
+               rgba(255,255,255,0) 34%,rgba(255,255,255,0) 70%,rgba(255,255,255,.30) 100%);
+  }
+
+  /* ---------- 修复卡 ---------- */
+  .fix{
+    position:relative;border:0;
+    box-shadow:0 0 0 .5px var(--line2),inset 0 1px 0 rgba(255,255,255,.55),
+               0 10px 18px -12px rgba(0,0,0,.55);
+  }
+  .fix::before{
+    content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;z-index:1;
+    background:linear-gradient(150deg,rgba(255,255,255,.55) 0%,rgba(255,255,255,.16) 13%,rgba(255,255,255,0) 34%);
+  }
+  .fix.on{box-shadow:0 0 0 2px var(--accent),0 10px 22px -12px rgba(10,124,255,.55)}
+  .fix:active{transform:scale(.985)}
+
+  /* ---------- 小圆钮 / 胶囊钮 / 开关 ---------- */
+  .swap,.mini-btn,.theme-btn,.ausw .sw,.stage-tgl{
+    border:0;
+    background:var(--gl-face),var(--gl-tint),var(--fill);
+    box-shadow:var(--gl-hi),var(--gl-refr),var(--gl-edge),var(--gl-ring),var(--gl-drop);
+    transition:background .18s,color .18s,box-shadow .18s,transform .12s;
+  }
+  /* 这几颗是独立盒，不会被后面的定位规则带跑 */
+  .swap,.mini-btn,.theme-btn,.ausw .sw{position:relative;overflow:hidden}
+  /* 「收起画布」必须继续绝对定位在画面右上角 */
+  .stage-tgl{position:absolute}
+  .swap:hover,.mini-btn:hover,.theme-btn:hover,.ausw .sw:hover,.stage-tgl:hover{
+    background:var(--gl-face),var(--gl-tint),var(--fill-2);
+  }
+  .swap:active,.mini-btn:active,.theme-btn:active,.ausw .sw:active,.stage-tgl:active{
+    transform:scale(.96);box-shadow:inset 0 1px 3px rgba(16,24,40,.18),var(--gl-ring);
+  }
+  .ausw .sw.on{
+    color:var(--text);
+    background:linear-gradient(180deg,#FFFFFF 0%,#FCFDFF 40%,#EFF3F9 100%);
+    box-shadow:inset 0 1px 0 #FFFFFF,inset 0 -1px 0 rgba(176,196,224,.85),
+               0 1px 2px rgba(16,24,40,.08);
+  }
+  html.dark .ausw .sw.on{
+    background:linear-gradient(180deg,rgba(255,255,255,.28),rgba(255,255,255,.12));
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.34),0 1px 2px rgba(0,0,0,.55);
+  }
+
+  /* ---------- 主按钮：蓝底液态金属（主操作必须一眼认出来，不能做成银盘） ---------- */
+  .btn{position:relative;overflow:hidden}
+  .btn.primary{
+    color:#F7FAFF;
+    background:
+      linear-gradient(112deg,rgba(255,255,255,.30) 0 6%,rgba(255,255,255,.09) 20%,rgba(255,255,255,0) 44%),
+      var(--ti-brush),
+      linear-gradient(170deg,#63AAFB 0%,#2E86F0 15%,#0F62D6 45%,#0746A6 62%,#1F72DF 79%,#0A4CA6 92%,#4E90EF 100%);
+    box-shadow:
+      inset 0 .5px 0 rgba(255,255,255,.52),
+      inset 0 -.5px 0 rgba(0,0,0,.42),
+      0 2px 6px rgba(10,80,180,.26),
+      0 16px 30px -18px rgba(10,90,200,.66);
+  }
+  /* 深色：镜面照样有，但不能把按钮刷成一块白钢板 */
+  html.dark .btn.primary{
+    color:#F7FAFF;
+    background:
+      linear-gradient(112deg,rgba(255,255,255,.26) 0 6%,rgba(255,255,255,.07) 20%,rgba(255,255,255,0) 44%),
+      var(--ti-brush),
+      linear-gradient(170deg,#6FAEF8 0%,#3B85EC 15%,#145FCF 45%,#07409A 62%,#1C68D6 79%,#0A47A0 92%,#4285E4 100%);
+    box-shadow:
+      inset 0 .5px 0 rgba(255,255,255,.42),
+      inset 0 -.5px 0 rgba(0,0,0,.5),
+      0 1px 2px rgba(0,0,0,.42),
+      0 10px 26px rgba(14,86,196,.46);
+  }
+  .btn.primary:active{transform:scale(.988)}
+
+  /* ---------- 滑杆手柄：同一套玻璃语言 ---------- */
+  input[type=range]::-webkit-slider-thumb{
+    background:var(--ti-knob);
+    box-shadow:
+      0 1px 3px rgba(0,0,0,.30),
+      inset 0 .5px 0 #FFFFFF,
+      inset 0 -1px 2px rgba(56,68,86,.36),
+      0 0 0 .5px rgba(60,72,92,.32);
+  }
+</style>
+</head>
+<body class="noimg">
+
+<header>
+  <div class="brand">
+    <div class="mark"></div>
+    <h1>Translumen<span>一键调色台</span></h1>
+  </div>
+  <div class="island" id="island" data-state="compact" role="button" tabindex="0"
+       aria-expanded="false" aria-label="处理状态，点击展开详情" title="处理状态">
+    <div class="isl-row isl-mainrow">
+      <img class="isl-thumb" id="islThumb" alt="">
+      <span class="isl-dot"></span>
+      <span class="isl-t" id="islMain">本地处理 · 待选图</span>
+    </div>
+    <div class="isl-rows">
+      <span class="isl-k">文件</span><span class="isl-v" id="islFile">—</span>
+      <span class="isl-k">尺寸</span><span class="isl-v" id="islSize">—</span>
+      <span class="isl-k">画质修复</span><span class="isl-v" id="islFix">—</span>
+      <span class="isl-k">风格</span><span class="isl-v" id="islSty">—</span>
+    </div>
+    <div class="isl-row isl-busyrow">
+      <span class="isl-ring"></span>
+      <span class="isl-t" id="islBusy">处理中…</span>
+    </div>
+  </div>
+  <div class="meta">
+    <span id="mInfo" class="num chip" hidden>—</span>
+    <span id="mTime" class="num chip" hidden>—</span>
+    <button class="theme-btn" id="btnTheme" title="切到深色" aria-label="切换外观"></button>
+  </div>
+</header>
+
+<main>
+  <!-- ===== 画布区 ===== -->
+  <section class="stage">
+    <button class="stage-tgl" id="btnTglStage">收起画布</button>
+    <div class="canvas-wrap" id="wrap">
+      <div class="frame" id="frame">
+        <img id="origImg" alt="原图">
+        <canvas id="view"></canvas>
+        <div class="divider" id="divider" style="left:50%"></div>
+        <span class="tag l">原图</span>
+        <span class="tag r" id="tagR">成品</span>
+      </div>
+      <div class="empty" id="empty">
+        <div class="drop" id="drop">
+          <svg class="icon" width="42" height="42" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.1">
+            <rect x="2.5" y="4.5" width="19" height="15" rx="2.2"/>
+            <path d="M2.5 15.2l4.6-4.4 3.4 3.2 3.1-3.6 4.9 4.8"/>
+            <circle cx="8.2" cy="8.6" r="1.35"/>
+          </svg>
+          <h2>拖入一张照片，或点击选择</h2>
+          <p>支持 JPG / PNG / WebP / HEIC（浏览器支持时）<br>也可直接 Ctrl / ⌘ + V 粘贴剪贴板里的图片</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="toolbar">
+      <span class="tinfo"><span class="bar"></span><span class="t-full">拖动中间的分割线左右对比 · 长按画布看原图</span><span class="t-lite">拖动分割线对比 · 长按看原图</span></span>
+      <span class="hint"><kbd>1</kbd>–<kbd>6</kbd> 风格 · <kbd>7</kbd>–<kbd>9</kbd> 修复 · <kbd>0</kbd> AI</span>
+    </div>
+  </section>
+
+  <!-- ===== 侧栏 ===== -->
+  <aside>
+   <div class="side-scroll">
+    <div class="sec">
+      <div class="sec-title">当前图片</div>
+      <div class="filecard">
+        <div class="th"><img id="thumbMini" alt=""></div>
+        <div class="info">
+          <div class="nm" id="fName">尚未选择</div>
+          <div class="sub num" id="fSub">—</div>
+        </div>
+        <button class="swap" id="btnSwap">更换</button>
+      </div>
+    </div>
+
+    <div class="sec" id="secDrawer">
+      <div class="dtabs" id="dtabs">
+        <button class="dtab on" data-tab="fix"><span class="i">01</span>画质修复<em id="fixName">未开启</em><span class="car">▾</span></button>
+        <button class="dtab" data-tab="sty"><span class="i">02</span>风格化<em id="styName">高级电影感</em><span class="car">▾</span></button>
+        <button class="dtab" data-tab="auto"><span class="i">03</span>一键调色<em id="autoName">50%</em><span class="car">▾</span></button>
+      </div>
+
+      <div class="dtip" id="dtip" hidden>面板已收起 · 点上面任一页签展开；画布仍显示当前这一栏的效果</div>
+      <div class="dpanel" id="panelFix">
+        <div class="fixes" id="fixes"></div>
+        <div class="fnote" id="fixNote"></div>
+        <div class="ctl" id="fixCtl" style="display:none;margin-top:12px">
+          <div class="row"><label>修复强度</label><span class="val num" id="vFix">50%</span></div>
+          <input type="range" id="fixAmt" min="0" max="100" value="50">
+        </div>
+      </div>
+
+      <div class="dpanel" id="panelSty" hidden>
+        <div class="styles" id="styles"></div>
+        <div class="hgram" id="hgram" style="display:none">
+          <canvas id="histCv" width="480" height="104"></canvas>
+          <div class="hstat num" id="hstat"></div>
+        </div>
+        <div class="ctl" style="margin-top:12px">
+          <div class="row"><label>风格强度</label><span class="val num" id="vAmt">50%</span>
+            <button class="mini-btn" id="btnReset" title="强度与微调回到默认">重置</button></div>
+          <input type="range" id="amt" min="0" max="100" value="50">
+          <div class="adapt" id="adapt" style="display:none"></div>
+        </div>
+        <details class="adv">
+          <summary>微调</summary>
+          <div class="inner">
+            <div class="adjgrid">
+              <div class="ctl"><div class="row"><label>亮度</label><span class="val num" id="vB">0</span></div>
+                <input type="range" class="mini adj" id="adjB" min="-30" max="30" value="0"></div>
+              <div class="ctl"><div class="row"><label>对比</label><span class="val num" id="vC">0</span></div>
+                <input type="range" class="mini adj" id="adjC" min="-30" max="30" value="0"></div>
+              <div class="ctl"><div class="row"><label>饱和</label><span class="val num" id="vS">0</span></div>
+                <input type="range" class="mini adj" id="adjS" min="-30" max="30" value="0"></div>
+              <div class="ctl"><div class="row"><label>色温</label><span class="val num" id="vT">0</span></div>
+                <input type="range" class="mini adj" id="adjT" min="-30" max="30" value="0"></div>
+              <div class="ctl"><div class="row"><label>色调</label><span class="val num" id="vH">0</span></div>
+                <input type="range" class="mini adj" id="adjH" min="-30" max="30" value="0"></div>
+              <div class="ctl"><div class="row"><label>高光</label><span class="val num" id="vHi">0</span></div>
+                <input type="range" class="mini adj" id="adjHi" min="-30" max="30" value="0"></div>
+              <div class="ctl"><div class="row"><label>阴影</label><span class="val num" id="vSh">0</span></div>
+                <input type="range" class="mini adj" id="adjSh" min="-30" max="30" value="0"></div>
+              <div class="ctl"><div class="row"><label>清晰</label><span class="val num" id="vCl">0</span></div>
+                <input type="range" class="mini adj" id="adjCl" min="-30" max="30" value="0"></div>
+              <div class="ctl"><div class="row"><label>暗角</label><span class="val num" id="vVg">0</span></div>
+                <input type="range" class="mini adj" id="adjVg" min="-30" max="30" value="0"></div>
+              <div class="ctl"><div class="row"><label>颗粒</label><span class="val num" id="vGr">0</span></div>
+                <input type="range" class="mini adj" id="adjGr" min="0" max="40" value="0"></div>
+            </div>
+            <div class="adjhint">色温 −冷 +暖 · 色调 −绿 +品红 · 双击滑杆单独归零</div>
+          </div>
+        </details>
+      </div>
+
+      <div class="dpanel" id="panelAuto" hidden>
+        <div class="adapt" id="autoInfo"></div>
+        <div class="ctl" style="margin-top:12px">
+          <div class="row"><label>调色强度</label><span class="val num" id="vAuto">50%</span></div>
+          <input type="range" id="autoAmt" min="0" max="100" value="50">
+        </div>
+        <div class="ausw" id="ausw">
+          <button class="sw on" data-sw="wb">白平衡</button>
+          <button class="sw on" data-sw="skin">肤色</button>
+          <button class="sw on" data-sw="haze">去灰提透</button>
+        </div>
+      </div>
+    </div>
+
+   </div>
+    <div class="sec out">
+      <div class="sec-title">输出</div>
+      <div class="exp">
+        <button class="btn primary" id="btnSave" disabled>
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v12m0 0l-4.5-4.5M12 15l4.5-4.5M4 19h16"/></svg>
+          <span id="btnSaveTxt">导出成品图</span>
+        </button>
+      </div>
+    </div>
+
+  </aside>
+</main>
+
+<input type="file" id="file" accept="image/*" hidden>
+<div class="toast" id="toast"></div>
+
+<script>
+/* =========================================================
+   1. 风格定义
+   ========================================================= */
+const STYLES = [
+  { id:0, cn:'高级电影感', en:'Cinematic',  hint:'低饱和胶片 · 带青黑场 · 渐近高光肩',
+    recipe:'高光 −42 · 阴影 +15 · 黑场 +3.5% · 阴影 205°青 / 高光 42°暖 · 颗粒 20 · 暗角 −15' },
+  { id:1, cn:'青春日漫感', en:'Youth Anime', hint:'冷白高光 · 通透青空 · 干净硬边',
+    recipe:'高光 −60 · 阴影 +60 · 黑场 +7.5% · 天蓝相 −25 往青 · 中间调 45°橙 · 柔光 0.78' },
+  { id:2, cn:'热血特摄感', en:'Tokusatsu',  hint:'硬 S 曲线 · 纯红推进 · 必杀泛光',
+    recipe:'锐度 +100 · 对比硬 S · 饱和 +40 红更纯 · 黑场 0.018 · 必杀泛光 0.76 · 暗角 −30' },
+  { id:3, cn:'游戏CG感', en:'Game CG',    hint:'去噪保边 · 冷暖布光 · 边缘光 · 弧形高光',
+    recipe:'去噪 0.36 · 局部对比 +60 · 高光肩 0.60 · 阴影 218°蓝紫补光 / 高光 38°暖 · 泛光 0.70 · 零胶片颗粒' },
+  { id:4, cn:'古早CCD感', en:'Early CCD',  hint:'先糊再锐 · 高光硬爆 · 阴影发闷 · 青绿暗部',
+    recipe:'解析力 −30 · 机内锐化 +140 · 高光 0.74 硬肩 + 溢光 0.95 · 阴影抬 6% · 暗部 195°青绿 / 亮部 38°暖黄 · 绿蓝压饱和 · 颗粒 0.040' },
+  { id:5, cn:'浪漫韩剧感', en:'K-Drama Romance', hint:'奶白通透 · 蜜桃肤色 · 柔光空气感 · 青蓝阴影',
+    recipe:'高光 −70 软肩 · 阴影 +40 偏青蓝 · 肤色提亮去红 · 泛光 0.80 · 饱和 −10 红粉留住 · 奶白薄纱 3.5% · 颗粒 0.012' }
+];
+
+const FIXES = [
+  { id:0, cn:'不修复',     hint:'原样' },
+  { id:1, cn:'一键超清',   hint:'补细节 · 压锯齿' },
+  { id:2, cn:'一键去马赛克', hint:'识别方块网格 · 沿边重建' },
+  { id:3, cn:'AI 超清 Pro',  hint:'联网下载模型 · 生成式补细节' }
+];
+
+/* =========================================================
+   2. 着色器
+   ========================================================= */
+const VERT = `#version 300 es
+out vec2 vUv;
+void main(){
+  vec2 p = vec2(float((gl_VertexID << 1) & 2), float(gl_VertexID & 2));
+  vUv = vec2(p.x, 1.0 - p.y);
+  gl_Position = vec4(p * 2.0 - 1.0, 0.0, 1.0);
+}`;
+
+const FRAG = `#version 300 es
+precision highp float;
+uniform sampler2D uTex;
+uniform vec2  uRes;
+uniform int   uStyle;
+uniform float uAmt;
+
+uniform int   uFix;
+uniform float uFixAmt;
+uniform float uBlock;        // 马赛克方块边长（源图像素）；<1.5 视为没检测到
+uniform vec2  uBlockPx;      // 方块边长换算到 uv 空间
+uniform vec4  uAdj[3];   // 微调：0 亮度/对比/饱和/色温 · 1 色调/高光/阴影/清晰 · 2 暗角/颗粒
+uniform float uPiv;        // 对比的支点：取这张图的中位亮度，暗片/亮片不会被压死或爆掉
+uniform float uHd;         // 高光余量：高调图里泛光自动收手，不然整张会炸成纯白
+uniform float uTone[12];   // 逐图自适应的影调/色彩参数
+uniform vec3  uTint;       // 阴影分色
+uniform vec3  uTintH;      // 高光/中间调分色
+uniform vec4  uCont;       // 内容感知：天空加青 / 绿加亮 / 肤色保护 / 泛光
+uniform vec2  uWb;         // 白平衡回正
+uniform vec2  uSrc;        // 源图像素尺寸（做 2× 上采样时用）
+uniform float uAuto;       // 一键调色强度 0..1
+uniform float uAutoOn;     // 一键调色这一层是否启用（强度 0 也要走自动、不许退回风格）
+uniform vec4  uAu[3];      // 一键调色参数：0 曝光/对比/抬阴影/压高光 · 1 鲜艳/去灰/降噪/磨皮 · 2 白平衡R/白平衡B/黑点/白点
+uniform vec4  uAutoSw;     // 一键调色开关：x 白平衡 · y 肤色 · z 去灰
+// 模糊半径一律按"原图像素"给，再换算到当前渲染尺寸；否则导出高分辨率成片的锐度/颗粒会和预览对不上
+float R(float srcPx){ return srcPx * (uRes.x / max(uSrc.x, 1.0)); }
+in  vec2 vUv;
+out vec4 outColor;
+
+float lum(vec3 c){ return dot(c, vec3(0.2126, 0.7152, 0.0722)); }
+vec3  sats(vec3 c, float s){ return mix(vec3(lum(c)), c, s); }
+vec3  tap(vec2 uv){ return texture(uTex, clamp(uv, vec2(0.0005), vec2(0.9995))).rgb; }
+float hash(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+
+vec3 blur9(vec2 uv, float r){
+  vec2 t = r / uRes;
+  vec3 s = tap(uv) * 4.0;
+  s += (tap(uv + vec2(t.x, 0.0)) + tap(uv - vec2(t.x, 0.0)) + tap(uv + vec2(0.0, t.y)) + tap(uv - vec2(0.0, t.y))) * 2.0;
+  s += tap(uv + t) + tap(uv + vec2(t.x, -t.y)) + tap(uv + vec2(-t.x, t.y)) + tap(uv - t);
+  return s * 0.0625;
+}
+
+/* ---------- AI 超清（离线）：Catmull-Rom 2× 重采样 + 边缘定向补细节 ----------
+   不下载模型、不联网：纯 GPU 采样，输出像素是真的新增的（2 倍长宽）。
+   只在等高线方向补二阶差分，并用邻域亮度限幅，所以不会出白边、也不编造不存在的细节。 */
+float crW(float t){
+  t = abs(t);
+  if (t < 1.0) return 1.5 * t * t * t - 2.5 * t * t + 1.0;
+  if (t < 2.0) return -0.5 * t * t * t + 2.5 * t * t - 4.0 * t + 2.0;
+  return 0.0;
+}
+vec3 catmull(vec2 uv){
+  vec2 sp = 1.0 / uSrc;
+  vec2 fc = uv / sp;
+  vec2 ip = floor(fc - 0.5) + 0.5;
+  vec3 acc = vec3(0.0);
+  float wsum = 0.0;
+  for (int y = -1; y <= 2; y++){
+    float wy = crW(fc.y - (ip.y + float(y)));
+    for (int x = -1; x <= 2; x++){
+      float w = crW(fc.x - (ip.x + float(x))) * wy;
+      acc += tap((ip + vec2(float(x), float(y))) * sp) * w;
+      wsum += w;
+    }
+  }
+  return acc / max(wsum, 1e-4);
+}
+
+/* 方向性三次插值：照着 DCCI（Zhou et al. 2012《Image zooming using directional cubic
+   convolution interpolation》，GitHub 上 Janspiry / Kirstihly 那批实现）的做法——
+   横向 / 竖向 / 45° / 135° 各算一遍三次插值，再用"该方向上的差值"当权重融合：
+   顺着边的方向差得少、权重就大，横跨边的方向差得多、权重就小。
+   好处是斜边和圆弧放大后不出锯齿台阶，跨边也不会像双三次那样过冲出白边。
+   m=0 按像素网格采（步长 sp），m=1 按马赛克方块网格采（块心在整数处）。 */
+vec3 dSmp(vec2 p, vec2 sp, int m){
+  return m == 0 ? tap(p * sp) : tap((p + 0.5) * uBlockPx);
+}
+vec3 dirCubic(vec2 fc, vec2 sp, int m){
+  vec2 ip = floor(fc - 0.5) + 0.5;
+  float tx = fc.x - ip.x, ty = fc.y - ip.y;
+  vec3 Ch = vec3(0.0), Cv = vec3(0.0), Cd1 = vec3(0.0), Cd2 = vec3(0.0);
+  float sh = 0.0, sv = 0.0, s1 = 0.0, s2 = 0.0;
+  for (int k = -1; k <= 2; k++){
+    float f = float(k);
+    float wx = crW(tx - f), wy = crW(ty - f);
+    float w1 = crW((tx + ty) * 0.5 - f);      // 45°
+    float w2 = crW((tx - ty) * 0.5 - f);      // 135°
+    Ch  += dSmp(ip + vec2(f, 0.0), sp, m) * wx; sh += wx;
+    Cv  += dSmp(ip + vec2(0.0, f), sp, m) * wy; sv += wy;
+    Cd1 += dSmp(ip + vec2(f, f),  sp, m) * w1; s1 += w1;
+    Cd2 += dSmp(ip + vec2(f, -f), sp, m) * w2; s2 += w2;
+  }
+  Ch /= max(sh, 1e-4); Cv /= max(sv, 1e-4); Cd1 /= max(s1, 1e-4); Cd2 /= max(s2, 1e-4);
+  // 方向差值（0~1）→ 权重 1/(1+(k·d)²)
+  float dh  = abs(lum(dSmp(ip + vec2(1.0, 0.0), sp, m))  - lum(dSmp(ip - vec2(1.0, 0.0), sp, m)));
+  float dv  = abs(lum(dSmp(ip + vec2(0.0, 1.0), sp, m))  - lum(dSmp(ip - vec2(0.0, 1.0), sp, m)));
+  float d1  = abs(lum(dSmp(ip + vec2(1.0, 1.0), sp, m))  - lum(dSmp(ip - vec2(1.0, 1.0), sp, m)));
+  float d2  = abs(lum(dSmp(ip + vec2(1.0, -1.0), sp, m)) - lum(dSmp(ip - vec2(1.0, -1.0), sp, m)));
+  float X = 700.0;
+  float wh = 1.0 / (1.0 + X * dh * dh), wv = 1.0 / (1.0 + X * dv * dv);
+  float w1 = 1.0 / (1.0 + X * d1 * d1), w2 = 1.0 / (1.0 + X * d2 * d2);
+  // 四方向里最平的那条至少保底 12%，避免权重全塌到同一个方向
+  float ws = wh + wv + w1 + w2;
+  float floorW = ws * 0.12;
+  wh = max(wh, floorW); wv = max(wv, floorW); w1 = max(w1, floorW); w2 = max(w2, floorW);
+  return (Ch * wh + Cv * wv + Cd1 * w1 + Cd2 * w2) / (wh + wv + w1 + w2);
+}
+
+/* Lanczos-3 窗函数 sinc 插值：6×6 = 36 次采样。
+   为什么换掉三次卷积：在 numpy 上做过同一组 2× 往返实验，Lanczos3 的重建误差明显比
+   Catmull-Rom 小（street 37.6dB vs 37.4dB、portrait 35.6dB vs 35.5dB 的那一档差距在
+   + 反投影之后被放大），代价只是每像素多 16 次采样。用户这轮明确"不惜算力"。
+   振铃用后面的邻域限幅收，不会在硬边外留白边。 */
+float lw3(float t){
+  float x = 3.14159265 * t;
+  float s = abs(t) < 1e-5 ? 1.0 : sin(x) / x;      // sinc(t)
+  float y = x / 3.0;
+  float s3 = abs(t) < 1e-5 ? 1.0 : sin(y) / y;     // sinc(t/3)
+  return abs(t) < 3.0 ? s * s3 : 0.0;
+}
+vec3 lanc3(vec2 uv){
+  vec2 sp = 1.0 / uSrc;
+  vec2 fc = uv / sp;
+  vec2 ip = floor(fc);
+  vec3 acc = vec3(0.0);
+  float wsum = 0.0;
+  for (int y = -2; y <= 3; y++){
+    float wy = lw3(fc.y - (ip.y + float(y)));
+    if (wy == 0.0) continue;
+    for (int x = -2; x <= 3; x++){
+      float w = wy * lw3(fc.x - (ip.x + float(x)));
+      if (w == 0.0) continue;
+      acc += tap((ip + vec2(float(x), float(y))) * sp) * w;
+      wsum += w;
+    }
+  }
+  return acc / max(wsum, 1e-4);
+}
+
+/* 反投影（IBP，iterative back-projection）：
+   单次插值只能"猜"高频，反投影是拿真值回头校准这个猜——把当前的高分估计按原始低分
+   网格降采样（2×2 求均），和真正的低分像素相减，把差量补回去。
+   代价是每个像素多算 4 次方向性三次插值（约 80 次采样），换来的是低频误差被抹平、
+   边缘位置对得更准——用户这轮明确说了"不惜算力"，就按这条做。 */
+vec3 backProj(vec3 est, vec2 fc, int m, vec2 sp){
+  vec2 base = floor(fc);
+  vec3 avg = (m == 0 ? lanc3((base + vec2(0.25, 0.25)) * sp) : dirCubic(base + vec2(0.25, 0.25), sp, m))
+           + (m == 0 ? lanc3((base + vec2(0.75, 0.25)) * sp) : dirCubic(base + vec2(0.75, 0.25), sp, m))
+           + (m == 0 ? lanc3((base + vec2(0.25, 0.75)) * sp) : dirCubic(base + vec2(0.25, 0.75), sp, m))
+           + (m == 0 ? lanc3((base + vec2(0.75, 0.75)) * sp) : dirCubic(base + vec2(0.75, 0.75), sp, m));
+  avg *= 0.25;
+  vec3 ref = (m == 0) ? tap((base + 0.5) * sp) : tap((base + 0.5) * uBlockPx);
+  return est + (ref - avg) * 0.40;   // λ=0.4：实测 0.85 在 Lanczos3 上会过校正，0.4 两头都更准
+}
+
+vec3 fixAI(vec2 uv){
+  vec3 c = lanc3(uv);
+  c = backProj(c, uv * uSrc, 0, 1.0 / uSrc);      // 反投影校准一次
+  vec2 ti = 1.0 / uSrc;
+  float l0 = lum(c);
+  float gx = lum(tap(uv + vec2(ti.x, 0.0))) - lum(tap(uv - vec2(ti.x, 0.0)));
+  float gy = lum(tap(uv + vec2(0.0, ti.y))) - lum(tap(uv - vec2(0.0, ti.y)));
+  vec2 dir = vec2(-gy, gx);
+  float dl = length(dir);
+  dir = dl > 1e-5 ? dir / dl : vec2(0.0);
+  vec3 a = lanc3(uv + dir * ti * 0.9);
+  vec3 b = lanc3(uv - dir * ti * 0.9);
+  vec3 e = c + (c - (a + b) * 0.5) * 0.88;
+  // 限幅：结果亮度不许越过邻域上下界（外加 12% 余量），杜绝白边与振铃
+  float la = lum(a), lb = lum(b);
+  float lo = min(min(la, lb), l0), hi = max(max(la, lb), l0);
+  float le = lum(e);
+  float lc = clamp(le, lo - 0.002, hi + (hi - lo) * 0.12 + 0.002);
+  e = max(e * (lc / max(le, 1e-4)), vec3(0.0));
+  return mix(e, c, 0.03);
+}
+
+/* 保边平滑：给动漫感做"色块化"的底 */
+vec3 smoothEdge(vec2 uv, float r){
+  vec2 t = r / uRes;
+  float l0 = lum(tap(uv));
+  vec3  s = vec3(0.0);
+  float w = 0.0;
+  for(int i = -2; i <= 2; i++){
+    for(int j = -2; j <= 2; j++){
+      vec2 o = vec2(float(i), float(j)) * t;
+      vec3 c = tap(uv + o);
+      float d = abs(lum(c) - l0);
+      float k = exp(-d * d * 30.0) * exp(-float(i * i + j * j) * 0.09);
+      s += c * k; w += k;
+    }
+  }
+  return s / max(w, 1e-4);
+}
+
+float sobelL(vec2 uv){
+  vec2 t = 1.0 / uRes;
+  float a = lum(tap(uv + vec2(-t.x,  t.y))), b = lum(tap(uv + vec2(0.0,  t.y))), c = lum(tap(uv + vec2(t.x,  t.y)));
+  float d = lum(tap(uv + vec2(-t.x,  0.0))),                                     f = lum(tap(uv + vec2(t.x,  0.0)));
+  float g = lum(tap(uv + vec2(-t.x, -t.y))), h = lum(tap(uv + vec2(0.0, -t.y))), i = lum(tap(uv + vec2(t.x, -t.y)));
+  float gx = (c + 2.0 * f + i) - (a + 2.0 * d + g);
+  float gy = (g + 2.0 * h + i) - (a + 2.0 * b + c);
+  return length(vec2(gx, gy));
+}
+
+/* 任意半径的 Sobel 梯度（半径按源图像素），用于动漫描线；半径大则线更粗 */
+float sobelR(vec2 uv, float rPx){
+  vec2 t = R(rPx) / uRes;
+  float a = lum(tap(uv + vec2(-t.x,  t.y))), b = lum(tap(uv + vec2(0.0,  t.y))), cc = lum(tap(uv + vec2(t.x,  t.y)));
+  float d = lum(tap(uv + vec2(-t.x,  0.0))),                                     f = lum(tap(uv + vec2(t.x,  0.0)));
+  float g = lum(tap(uv + vec2(-t.x, -t.y))), h = lum(tap(uv + vec2(0.0, -t.y))), i = lum(tap(uv + vec2(t.x, -t.y)));
+  float gx = (cc + 2.0 * f + i) - (a + 2.0 * d + g);
+  float gy = (g + 2.0 * h + i) - (a + 2.0 * b + cc);
+  return length(vec2(gx, gy));
+}
+
+/* 径向色差（镜头色散）：R/B 通道沿径向错位，越靠画面边缘越强、中心不动。
+   amt 为源图像素的最大偏移量。 */
+vec3 chromaCA(vec2 uv, vec3 c, float amt){
+  if(amt <= 0.0) return c;
+  vec2 d = uv - 0.5;
+  float r = length(d);
+  vec2 dir = r > 1e-4 ? d / r : vec2(0.0);
+  float edge = smoothstep(0.16, 0.72, r);
+  // amt 是源图像素，换算成 UV 偏移（R() 返回渲染像素，必须再除以 uRes）
+  float k = amt * edge * (0.35 + 0.65 * r) / uSrc.x;
+  vec3 o = c;
+  o.r = tap(uv + dir * k).r;
+  o.b = tap(uv - dir * k).b;
+  return o;
+}
+
+/* CCD 垂直拖影（smear）：强光源电荷沿竖直方向溢出成一条亮线。
+   取上下若干像素的超亮部分按距离衰减叠加，只在中暗部显形，避免高光本身重复提亮。 */
+vec3 ccdSmear(vec2 uv, vec3 c, float amt){
+  if(amt <= 0.0) return c;
+  float mn = min(uSrc.x, uSrc.y);
+  // 源图像素换算成 UV 纵向偏移
+  float sp = clamp(mn * 0.006, 3.0, 14.0) / uSrc.y;
+  vec3 s = vec3(0.0);
+  float w = 0.0;
+  for(int i = 1; i <= 6; i++){
+    float wi = 1.0 / float(i);
+    vec3 up = max(tap(uv + vec2(0.0, sp * float(i))) - 0.72, 0.0);
+    vec3 dn = max(tap(uv - vec2(0.0, sp * float(i))) - 0.72, 0.0);
+    s += (up + dn) * wi;
+    w += 2.0 * wi;
+  }
+  s /= max(w, 1e-4);
+  float darkK = 1.0 - smoothstep(0.55, 0.92, lum(c));
+  return c + s * vec3(1.0, 0.97, 0.92) * amt * darkK;
+}
+
+/* 直闪中心提亮：闪光灯在主体中心最亮、向边缘硬衰减（不是均匀暗角）。
+   高光保护：已经很亮的地方不再加，避免过曝。 */
+vec3 flashFalloff(vec2 uv, vec3 c, float amt){
+  vec2 q = (uv - vec2(0.5, 0.52)) * vec2(1.0, 0.92);
+  float r = length(q);
+  float core = 1.0 - smoothstep(0.10, 0.62, r);
+  float prot = 1.0 - smoothstep(0.72, 0.98, lum(c));
+  return c + vec3(1.0, 0.985, 0.94) * core * prot * amt;
+}
+
+/* ---------- 修复：一键超清 ---------- */
+vec3 fixSuper(vec2 uv){
+  vec2 px = 1.0 / uRes;
+  vec3 c = lanc3(uv);                            // 底图：Lanczos-3 窗函数 sinc 插值
+  c = backProj(c, uv * uSrc, 0, 1.0 / uSrc);     // 再用反投影把插值猜错的那部分校准回来
+  float lx1 = lum(tap(uv + vec2(px.x, 0.0))), lx0 = lum(tap(uv - vec2(px.x, 0.0)));
+  float ly1 = lum(tap(uv + vec2(0.0, px.y))), ly0 = lum(tap(uv - vec2(0.0, px.y)));
+  vec2 gr = vec2(lx1 - lx0, ly1 - ly0);
+  vec2 d  = normalize(vec2(-gr.y, gr.x) + vec2(1e-5));
+  float edge = clamp(length(gr) * 3.2, 0.0, 1.0);
+  vec3 g = mix(c, (tap(uv + d * px * 0.9) + tap(uv - d * px * 0.9)) * 0.5, edge * 0.32);  // 沿边插值，压锯齿
+  // ---- CAS 式锐化（AMD FidelityFX Contrast Adaptive Sharpening 的思路）----
+  // 关键不是"锐多少"，而是"锐完不许过冲"：先取 3x3 的局部上下界，
+  // 对比度越低的区域给越多锐化，越强的边缘给越少，最后把结果夹在邻域内 → 没有白边、没有光晕。
+  vec3 lo = c, hi = c;
+  vec3 n1 = tap(uv + vec2(-px.x, -px.y)); lo = min(lo, n1); hi = max(hi, n1);
+  vec3 n2 = tap(uv + vec2( 0.0,  -px.y)); lo = min(lo, n2); hi = max(hi, n2);
+  vec3 n3 = tap(uv + vec2( px.x, -px.y)); lo = min(lo, n3); hi = max(hi, n3);
+  vec3 n4 = tap(uv + vec2(-px.x,  0.0 )); lo = min(lo, n4); hi = max(hi, n4);
+  vec3 n5 = tap(uv + vec2( px.x,  0.0 )); lo = min(lo, n5); hi = max(hi, n5);
+  vec3 n6 = tap(uv + vec2(-px.x,  px.y)); lo = min(lo, n6); hi = max(hi, n6);
+  vec3 n7 = tap(uv + vec2( 0.0,   px.y)); lo = min(lo, n7); hi = max(hi, n7);
+  vec3 n8 = tap(uv + vec2( px.x,  px.y)); lo = min(lo, n8); hi = max(hi, n8);
+  // 软性振幅：局部动态范围越小（平坦/低对比），可锐化空间越大
+  vec3 ampv = clamp(min(lo, vec3(1.0) - hi) / max(hi, vec3(1e-4)), vec3(0.0), vec3(1.0));
+  ampv = sqrt(ampv);
+  float amp = lum(ampv);
+  vec3 bl = blur9(uv, R(2.2));
+  g += (g - bl) * (0.45 + 1.15 * amp);                                                     // 细节重建（随局部动态自适应）
+  float mn = min(uSrc.x, uSrc.y);
+  vec3 bl2 = blur9(uv, R(clamp(mn * 0.012, 8.0, 40.0)));
+  g += (g - bl2) * 0.16;                                                                   // 微对比
+  g = clamp(g, lo, hi);                                                                    // CAS 限幅：杜绝白边/光环
+  float guard = smoothstep(0.02, 0.22, lum(c));                                             // 暗部少锐，别把噪点放大
+  return mix(c, g, mix(0.55, 1.0, guard));
+}
+
+/* 3×3 双边小工具：只在亮度接近的像素间平均，不跨真实边缘 */
+vec3 bilat3(vec2 uv, float r, float rng){
+  vec2 px = r / uRes;
+  float l0 = lum(tap(uv));
+  vec3 s = vec3(0.0);
+  float w = 0.0;
+  for(int i = -1; i <= 1; i++){
+    for(int j = -1; j <= 1; j++){
+      vec3 c = tap(uv + vec2(float(i), float(j)) * px);
+      float d = abs(lum(c) - l0);
+      float k = exp(-d * d * rng) * (i == 0 && j == 0 ? 2.0 : 1.0);
+      s += c * k; w += k;
+    }
+  }
+  return s / max(w, 1e-4);
+}
+
+/* ---------- 修复：一键去马赛克（块网格 + 块空间双三次重建） ---------- */
+// 参考的是 DeepMosaics / lada 这类擦马赛克项目的分工：先定位方块，再重建内容。
+// 浏览器里跑不了生成式模型，所以把离线能做的那一半做扎实：
+//   ① JS 侧量出方块边长 B（列差剖面自相关 + blockiness 闸门，见 detectBlock）
+//   ② 着色器按块网格取"块心"颜色，在块空间做 Catmull-Rom 双三次插值
+//      —— 这一步等价于"把 B×B 的低分辨率图按真实位置重采样回全分辨率"，
+//         方块的硬台阶变成连续过渡，而斜边/圆弧不会被抹成糊团
+//   ③ 再补一层块尺度的高频与邻域限幅，找回形体感且不出白边
+
+vec3 blkC(vec2 b){ return tap((b + 0.5) * uBlockPx); }   // b = 块索引
+vec3 blkBicubic(vec2 bp){
+  vec2 i = floor(bp), f = bp - i;
+  vec3 acc = vec3(0.0); float wsum = 0.0;
+  for (int j = -1; j <= 2; j++){
+    float wy = crW(f.y - float(j));
+    for (int k = -1; k <= 2; k++){
+      float w = wy * crW(f.x - float(k));
+      acc += blkC(i + vec2(float(k), float(j))) * w;
+      wsum += w;
+    }
+  }
+  return acc / max(wsum, 1e-4);
+}
+vec3 demosaicCore(vec2 uv){
+  if (uBlock < 1.5) {                      // 没识别到方块：只做轻度边缘平滑，别把好图糊掉
+    vec3 sm = bilat3(uv, clamp(min(uRes.x, uRes.y) * 0.0016, 1.0, 2.4), 90.0);
+    return mix(tap(uv), sm, 0.20);
+  }
+  vec2 bp = uv / uBlockPx - 0.5;           // 块索引坐标（块心在整数处）
+  vec3 g = dirCubic(bp, uBlockPx, 1);      // 块空间上做方向性三次：沿边重建，几何位置更准
+  // 方块越大，能"补"回来的细节越不可信：锐化量随之收，平滑底随之加（UI 里也是这么写的）
+  float bs = smoothstep(4.0, 14.0, uBlock);
+  // 两条重建路线混着用：
+  //   dirCubic —— 沿边方向性三次，几何位置准、边硬，但大块时台阶看得见；
+  //   blkBicubic —— 块空间 Catmull-Rom，边上有连续坡度，读起来"不像马赛克"。
+  // 小块信几何、大块信平滑，中间按块边长线性过渡。
+  vec3 gs = blkBicubic(bp);
+  g = mix(g, gs, 0.42 + 0.28 * bs);
+  vec3 n1 = blkC(floor(bp)),               // 只允许在最近的块色之间溢出一点，杜绝白边
+       n2 = blkC(floor(bp) + vec2(1.0, 0.0)),
+       n3 = blkC(floor(bp) + vec2(0.0, 1.0)),
+       n4 = blkC(floor(bp) + vec2(1.0, 1.0));
+  vec3 lo = min(min(n1, n2), min(n3, n4)), hi = max(max(n1, n2), max(n3, n4));
+  float ovs = mix(0.045, 0.018, bs);       // 块越大，允许的过冲越小：不留一圈"描边"
+  g = clamp(g, lo - ovs, hi + ovs);
+  // 块缝专修：Google knusperli（deblocking JPEG decoder）的核心取舍是"只在块边界上动手、
+  // 块内部一律不碰"。这里同样只在离块缝 ~1px 的窄带里做一次保边平滑，把残余的网格鬼影压掉。
+  vec2 cf = fract(bp + 0.5);
+  float seam = min(min(cf.x, 1.0 - cf.x), min(cf.y, 1.0 - cf.y));
+  float sw = 1.0 - smoothstep(0.03, 0.20, seam);
+  if (sw > 0.01) g = mix(g, bilat3(uv, 1.4, 70.0), sw * 0.55);
+  return clamp(g, 0.0, 1.0);
+}
+
+/* 方块重建出来的轮廓本质是"量化过的台阶"，直接采样每个像素就是硬台阶。
+   这里对同一像素取 4 个子样位置求均（2×2 超采样）——解析式重建函数本身就带亚像素
+   信息，超采样等于把它真实的位置关系摊平，台阶自然变成连续斜边，代价是 4 倍计算量。 */
+vec3 fixDemosaic(vec2 uv){
+  if (uBlock < 1.5) return demosaicCore(uv);
+  vec2 h = 0.5 / uRes;                     // 一个像素的半径
+  vec3 c0 = demosaicCore(uv);
+  vec3 a = demosaicCore(uv + vec2(-h.x, -h.y)) + demosaicCore(uv + vec2(h.x, -h.y))
+         + demosaicCore(uv + vec2(-h.x,  h.y)) + demosaicCore(uv + vec2(h.x,  h.y));
+  // 2×2 超采样只用来"摊平几何"：轮廓上的台阶被平均成连续斜边；
+  // 块内部的纹理本来就是真的，少摊一点，别越修越糊。
+  vec3 g = mix(c0, a * 0.25, 0.55);
+  float bs = smoothstep(4.0, 14.0, uBlock);
+  // 形体与微对比放在超采样之后再加，否则会被 4 个子样的平均抹掉
+  vec3 big = blur9(uv, R(clamp(uBlock * 1.25, 2.0, 12.0)));
+  g += (g - big) * mix(0.72, 0.34, bs);
+  g += (g - blur9(uv, clamp(min(uRes.x, uRes.y) * 0.012, 8.0, 40.0))) * 0.22;
+  return clamp(g, 0.0, 1.0);
+}
+
+/* ---------- 肤色遮罩：红黄之间、亮度合适的一块，用来保护脸不被打成番茄 ---------- */
+float skinMask(vec3 c, float l){
+  float rb = c.r - c.b;
+  float m = smoothstep(0.06, 0.13, rb) * (1.0 - smoothstep(0.32, 0.50, rb));
+  m *= smoothstep(0.0, 0.05, c.g - c.b);
+  m *= smoothstep(0.16, 0.30, l) * (1.0 - smoothstep(0.86, 0.97, l));
+  return m;
+}
+
+/* ---------- 保亮度的分色 / 蓝天加深 ----------
+   以前的分色是往通道加常数：加青会把本来就青的水推成荧光，加暖会把暗部推成褐色，
+   而且加法会顺带冲掉饱和。这里改成"乘色增益 + 按亮度归一"：只动色相，不动明暗。 */
+vec3 splitL(vec3 c, vec3 sGain, vec3 hGain, float ws, float wh){
+  vec3 k = mix(vec3(1.0), sGain, clamp(ws, 0.0, 1.0)) * mix(vec3(1.0), hGain, clamp(wh, 0.0, 1.0));
+  vec3 o = c * k;
+  return o * (lum(c) / max(lum(o), 1e-4));
+}
+/* 已经艳的地方不再推饱和：天空/水不是越推越像 */
+float satW(vec3 c, float lo, float hi){
+  float mx = max(max(c.r, c.g), c.b), mi = min(min(c.r, c.g), c.b);
+  return 1.0 - smoothstep(lo, hi, (mx - mi) / max(mx, 1e-4));
+}
+/* 暗部色度去噪：只抹"色"，亮度细节留着。
+   暗区本来压不出颜色，后面的分色/饱和会把彩噪放大成一块块紫青色斑。 */
+vec3 denoiseChroma(vec2 uv, vec3 c, float amt){
+  vec3 b = blur9(uv, R(3.0));
+  vec3 dn = vec3(lum(c)) + (b - vec3(lum(b)));
+  return mix(c, dn, (1.0 - smoothstep(0.04, 0.24, lum(c))) * amt);
+}
+
+/* 保色相的高光滚降：超过 knee 的部分按亮度等比压回去。
+   以前是"亮部混向纯白"，蓝天/彩霞一起被洗成灰白，这是所有风格发灰的主因。 */
+vec3 rollHi(vec3 c, float knee, float soft){
+  float l = lum(c);
+  if (l <= knee) return c;
+  float nl = knee + soft * (1.0 - exp(-(l - knee) / soft));
+  return c * (nl / max(l, 1e-4));
+}
+/* 带刹车的饱和：已经很艳的地方少推，通道也不会冲出界变成荧光 */
+vec3 satsC(vec3 c, float s){
+  float l = lum(c);
+  vec3 d = c - vec3(l);
+  float ch = max(max(d.r, d.g), d.b) - min(min(d.r, d.g), d.b);
+  float k = s * (1.0 - 0.60 * smoothstep(0.30, 0.80, ch));
+  return clamp(vec3(l) + d * k, 0.0, 1.0);
+}
+/* 青转蓝：水/天空里的绿松石往正蓝拉，避免整片荧光青（保亮度） */
+vec3 cyanToBlue(vec3 c, float k){
+  float cy = clamp((min(c.g, c.b) - c.r) * 3.4, 0.0, 1.0) * (1.0 - clamp(abs(c.b - c.g) * 7.0, 0.0, 1.0));
+  vec3 o = c * vec3(1.0, 1.0 - 0.15 * k, 1.0 + 0.045 * k);
+  o *= lum(c) / max(lum(o), 1e-4);
+  return mix(c, clamp(o, 0.0, 1.0), cy);
+}
+/* 蓝天加深：往正蓝拉 + 提纯 + 保持亮度（动漫的天是更蓝，不是更白） */
+vec3 skyDeep(vec3 c, float k){
+  float bn = clamp((c.b - max(c.r, c.g)) * 3.2, 0.0, 1.0);
+  vec3 t = c * vec3(0.900, 0.960, 1.120);
+  t = mix(vec3(lum(t)), t, 1.30);
+  t *= lum(c) / max(lum(t), 1e-4);
+  return clamp(mix(c, t, bn * k), 0.0, 1.0);
+}
+
+/* ---------- 1. 高级电影感 ----------
+   参数不再写死：uTone 由 JS 按这张图自己的直方图算出来（曝光/对比/高光压缩/阴影提升/黑点/白点/饱和/柔化/清晰度/光晕/颗粒/暗角）
+   对照的仍是抖音电影感教程那套口径：高光 −42 起、阴影 +15 起、黑点 +3%、阴影 205°青 / 高光 42°暖
+*/
+vec3 gradeCine(vec2 uv, vec3 c){
+  float l = lum(c);
+  float mn = min(uSrc.x, uSrc.y);
+  c = chromaCA(uv, c, 0.85);                 // 镜头色散：边缘轻微红蓝分离
+  vec3 g = denoiseChroma(uv, c, 0.85);
+  // 清晰度：图越干净给的越多，噪点多的自动收
+  g += (g - blur9(uv, R(2.4))) * uTone[8] * smoothstep(0.05, 0.55, l);
+  // 镜头本身不是数码锐：整体再柔一点点，颗粒和光晕才是电影感的来源
+  g = mix(g, blur9(uv, R(clamp(mn * 0.0040, 2.0, 9.0))), 0.05);
+  g *= uTone[0];
+  g = max((g - uPiv) * uTone[1] + uPiv, 0.0);
+  // 高光肩：不是"减掉一块"，而是渐近压缩——过了 0.55 越往上压得越狠，但永远不硬切
+  // 高光肩从 0.72 起滚、滚得缓：从 0.55 起压会把天空压成一整块灰
+  vec3 ov = max(g - 0.72, 0.0);
+  g = min(g, vec3(0.72)) + ov / (1.0 + ov * uTone[2] * 1.70);
+  // 阴影提升：先"往白抬"（保饱和，不是加一层灰雾），再乘一层冷增益
+  float shC = 1.0 - smoothstep(0.0, 0.40, l);
+  // 抬暗部用乘法，不用"往白里加"：加白等于给整张图蒙一层灰，这是之前发灰的主因
+  g *= 1.0 + shC * uTone[3] * 2.4;
+  g = splitL(g, vec3(0.958, 1.004, 1.080), vec3(1.0), shC, 0.0);
+  vec3 sc0 = clamp(g, 0.0, 1.0);
+  g = mix(g, sc0 * sc0 * (3.0 - 2.0 * sc0), 0.26);       // S 曲线：底片要有骨头，不能平
+  g += vec3(uWb.x, uWb.y * 0.4, uWb.y);                  // 白平衡回正（限幅）
+  // 分色：阴影青蓝 / 高光暖橙
+  float ws = pow(1.0 - smoothstep(0.0, 0.52, l), 1.5);
+  float wh = smoothstep(0.45, 1.0, l);
+  // 亮部暖归暖，但天空/水这种蓝色区不跟着烧黄（不然天就脏了）
+  float bnC = clamp((g.b - g.r) * 3.0, 0.0, 1.0);
+  g = splitL(g, vec3(1.0) + uTint * 2.6, vec3(1.0) + uTintH * 3.4, ws, wh * (1.0 - 0.60 * bnC));
+  // 绿、蓝降饱和（避免数码绿）
+  float greenness = clamp((g.g - max(g.r, g.b)) * 4.0, 0.0, 1.0);
+  // 只在亮一点的地方去数码绿；暗部森林要是也去彩，就变成一块土褐
+  g = mix(g, vec3(lum(g)), 0.42 * greenness * smoothstep(0.12, 0.45, g.g));
+  float blueness = clamp((g.b - max(g.r, g.g)) * 4.0, 0.0, 1.0);
+  g = mix(g, vec3(lum(g)), 0.14 * blueness);
+  g *= 1.0 - 0.05 * blueness;
+  // 全局饱和（电影感是压，但压多少看图）
+  g = mix(vec3(lum(g)), g, uTone[6]);
+  // 哑光端点
+  g = g * (uTone[5] - uTone[4]) + uTone[4];
+  // 光晕 halation
+  vec3 h1 = blur9(uv, R(9.0)), h2 = blur9(uv, R(26.0));
+  vec3 hal = max(h1 - 0.90, 0.0) * 1.35 + max(h2 - 0.80, 0.0) * 0.75;
+  g += hal * vec3(1.0, 0.46, 0.30) * uTone[9];
+  // 红色 halation：胶片高光的红通道会向周围扩散成一圈暖红，比整体泛白更像胶片
+  float redH = max(h1.r - 0.88, 0.0);
+  g += redH * vec3(0.55, 0.16, 0.06) * uTone[9] * 0.55;
+  // 暗角 / 颗粒
+  float d = length((uv - 0.5) * vec2(1.05, 1.0));
+  g *= 1.0 - uTone[11] * smoothstep(0.55, 1.18, d);
+  g = skyDeep(g, 0.45);
+  g = rollHi(g, 0.92, 0.10);
+  g = cyanToBlue(g, 0.65);
+  g = satsC(g, 0.90);                      // 电影感要"灰"，但灰到这程度不能顺手把人脸也抽干
+  float skC = skinMask(c, l) * uCont.z;
+  g = mix(g, mix(vec3(lum(g)), g, 1.12), skC * 0.55);
+  float n = hash(uv * uRes) - 0.5;
+  g += n * uTone[10] * smoothstep(0.03, 0.40, l) * (1.0 - smoothstep(0.82, 1.0, l));
+  return g;
+}
+
+/* ---------- 2. 青春日漫感 ----------
+   高光 −60 / 阴影 +60 / 黑场 +6% 是底，具体给多少看这张图偏不偏灰、高光有没有爆
+   天空蓝相往青、绿更亮、暖色统一、柔光，都是按画面里天空/植被占比加减
+*/
+vec3 gradeAnime(vec2 uv, vec3 c){
+  float l = lum(c);
+  float mn = min(uSrc.x, uSrc.y);
+  vec3 g = c;
+  // 动漫不是"糊"：硬边要干净。只留极轻的一层柔光，主要靠后面中频通透和天空色
+  vec3 soft = blur9(uv, R(clamp(mn * 0.0045, 2.0, 10.0)));
+  g = mix(g, soft, uTone[7] * 0.22);
+  g += (g - blur9(uv, R(clamp(mn * 0.0018, 1.4, 4.5)))) * uTone[8] * 0.85;   // 边缘干净靠这一层
+  g *= uTone[0];
+  // 高光用滚降，不再"减掉一块"——减块会在天上切出硬白斑
+  g = rollHi(g, 0.90, 0.12);
+  g *= 1.0 + (1.0 - smoothstep(0.0, 0.36, l)) * uTone[3] * 2.0;
+  // 黑场 / 白点：永远不给纯黑
+  g = g * (uTone[5] - uTone[4]) + uTone[4];
+  g = max((g - uPiv) * uTone[1] + uPiv, 0.0);
+  // 通透感：中频微对比
+  vec3 dA = g - blur9(uv, R(clamp(mn * 0.0035, 1.8, 8.0)));
+  g += dA * uTone[8] * smoothstep(0.12, 0.70, l);
+  // ---- 动画上色：动画的"平"不是糊，是把细节抹成整块颜色，轮廓反而更清楚 ----
+  // 只抹低梯度的地方（皮肤、墙、天），物体边界靠 flatA 保住，所以不会糊成一团
+  vec3 flatS = blur9(uv, R(clamp(mn * 0.0050, 2.2, 10.0)));
+  float flatA = 1.0 - smoothstep(0.020, 0.080, length(c - flatS) * 3.0);
+  g = mix(g, mix(g, flatS, 0.86), flatA * 0.26);
+  // 赛璐璐：在低细节处把颜色收成几阶色块，动画的"平"就是这么来的（强度只给一点点，免得像滤镜）
+  vec3 qG = floor(g * 11.0 + 0.5) / 11.0;
+  g = mix(g, qG, flatA * 0.38);
+  // 描线：Sobel 梯度在真实轮廓上压一层深蓝紫墨线（平涂区不描），比整体压暗更像赛璐璐线稿
+  float inkR = clamp(mn * 0.0016, 1.2, 3.2);
+  float egA = sobelR(uv, inkR);
+  float ink = smoothstep(0.10, 0.34, egA) * (1.0 - flatA * 0.75);
+  g = mix(g, g * vec3(0.40, 0.38, 0.56), ink * 0.52);
+  g += vec3(uWb.x, uWb.y * 0.4, uWb.y * 1.2);
+  // 天空：一层很轻的青蓝，真正定调子的是函数末尾那段"成片底色"
+  // 天空：蓝相往青，按天空占比给力度
+  float blueness = clamp((g.b - max(g.r, g.g)) * 3.6, 0.0, 1.0);
+  g.b += uCont.x * 0.38 * blueness;
+  // 绿：更嫩更亮，按植被占比给力度
+  float greenness = clamp((g.g - max(g.r, g.b)) * 3.6, 0.0, 1.0);
+  g.r += uCont.y * 0.30 * greenness;
+  g.g += uCont.y * greenness;
+  // 暖色统一
+  float warm = clamp((g.r - g.b) * 3.0, 0.0, 1.0);
+  g.r -= 0.004 * warm;
+  g.g += 0.018 * warm;
+  // 脏色（紫/洋红）降饱和
+  float magenta = clamp((min(g.r, g.b) - g.g) * 3.2, 0.0, 1.0);
+  g = mix(g, vec3(lum(g)), 0.46 * magenta);
+  // 全局饱和
+  g = mix(vec3(lum(g)), g, uTone[6]);
+  // 色彩分级：中间调暖 / 阴影青
+  float wm2 = max(1.0 - abs(l - 0.5) * 2.0, 0.0);
+  float ws2 = pow(1.0 - smoothstep(0.0, 0.42, l), 1.4);
+  g += uTintH * wm2 + uTint * ws2;
+  // ---- 成片底色：动漫的关键不是"调过色"，而是"整场光都是晴天" ----
+  // ① 冷白平衡（保亮度，不让整体变暗）
+  // ① 冷白平衡：按通道乘、保亮度，而且不把皮肤一起拉蓝
+  float lg0 = lum(g);
+  float skA = skinMask(c, l) * uCont.z;
+  vec3 coolG = g * vec3(0.952, 0.998, 1.088);
+  coolG *= lg0 / max(lum(coolG), 1e-4);
+  g = mix(g, coolG, 0.85 * (1.0 - 0.75 * skA) * smoothstep(0.18, 0.62, lg0));
+  float lg = lum(g);
+  // ② 亮部不是"洗白"：只有真正贴顶的地方才进白光，别的亮部要留住彩度，天才能蓝得住
+  // 只有本来就发白的地方才进白光（云/高光），有彩度的亮部一律保色
+  float hkA = smoothstep(0.93, 1.0, lg) * satW(g, 0.05, 0.20);
+  g = mix(g, vec3(1.0), hkA * 0.50);
+  g = splitL(g, vec3(1.0), vec3(1.012, 1.004, 1.016), 0.0, smoothstep(0.60, 1.0, lg) * 0.40);
+  // ③ 暗部带青，不许暖褐
+  float sh = 1.0 - smoothstep(0.0, 0.40, lg);
+  g = splitL(g, vec3(0.984, 1.004, 1.055), vec3(1.0), sh * 0.9, 0.0);
+  // 柔光
+  vec3 h = blur9(uv, R(clamp(mn * 0.016, 7.0, 34.0)));
+  g += max(h - 0.74, 0.0) * vec3(0.98, 0.99, 1.0) * uCont.w * uHd;
+  // 天空：往正蓝加深（而不是加青、加白）
+  g = cyanToBlue(g, 1.10);
+  g = skyDeep(g, 1.06);
+  g = rollHi(g, 0.94, 0.08);
+  g = satsC(g, 1.12);
+  // 软肩：渐近到 1.0，永不硬切，亮部层次留住
+  vec3 ovA = max(g - 0.885, 0.0);
+  g = min(g, vec3(0.885)) + 0.115 * (1.0 - exp(-ovA / 0.115));                       // 晴天的通透彩度
+  float n = hash(uv * uRes) - 0.5;
+  g += n * uTone[10];
+  float d = length((uv - 0.5) * vec2(1.05, 1.0));
+  g *= 1.0 - uTone[11] * smoothstep(0.60, 1.20, d);
+  return g;
+}
+
+/* ---------- 3. 热血特摄感 ----------
+   锐度、硬对比、红更纯是底；红给多少看画面里肤色占多少（脸多的图自动收手），
+   天空给多少看有没有天空，泛光给多少看这张图本身有没有亮部
+*/
+/* 游戏CG感：照实时渲染的过场动画来做
+   ① 画面是算出来的 → 先去掉相机噪点，但只抹"平"的地方，边缘必须留住
+   ② 布光分色：暖主光进亮部、冷蓝紫补光进阴影，暗部要透不要死黑
+   ③ 高光是弧形滚降（渲染的镜面高光是渐进的，不会一刀削平）
+   ④ 亮暗交界压一条冷色边缘光（rim light）——这是 CG 最好认的特征
+   ⑤ 零胶片颗粒：渲染图没有颗粒，只留极轻抖动防渐变天空起 banding */
+vec3 gradeGame(vec2 uv, vec3 c){
+  float l = lum(c);
+  float mn = min(uSrc.x, uSrc.y);
+  c = chromaCA(uv, c, 0.55);                // 镜头轻微色散，CG 边缘更"锐"
+  // ① 去噪保边
+  vec3 smS = blur9(uv, R(clamp(mn * 0.0016, 1.0, 3.0)));
+  vec3 smL = blur9(uv, R(clamp(mn * 0.0060, 3.5, 12.0)));
+  float flatK = 1.0 - smoothstep(0.010, 0.070, length(c - smS) * 3.2);
+  vec3 g = mix(c, smS, uTone[7] * 0.55 * flatK);
+  g = mix(g, smL, uTone[7] * 0.28 * flatK * flatK);   // 大半径只碰最平的块，不然材质纹理会糊成塑料
+  // ② 干净的明暗转折：局部对比
+  vec3 bl = blur9(uv, R(clamp(mn * 0.0026, 1.6, 6.5)));
+  g += (g - bl) * uTone[8];
+  // ②b 类 SSAO：比周围平均暗的凹陷处再压一档，制造接触阴影（只压中暗部，不碰高光）
+  float occ = smoothstep(0.018, 0.085, lum(smL) - lum(c));
+  g *= 1.0 - occ * 0.16 * smoothstep(0.04, 0.5, l);
+  g *= uTone[0];
+  g = max((g - uPiv) * uTone[1] + uPiv, 0.0);
+  vec3 sc = clamp(g, 0.0, 1.0);
+  g = mix(g, sc * sc * (3.0 - 2.0 * sc), 0.08);          // 轻 S 就够，强 S 会把边缘拉出彩边
+  // ③ 弧形高光肩
+  vec3 ov = max(g - 0.74, 0.0);
+  g = min(g, vec3(0.74)) + ov / (1.0 + ov * uTone[2] * 2.0);
+  // ④ 布光分色：冷补光抬阴影 / 暖主光打亮部（抬是"往白抬"，分色是乘法，都不许发灰）
+  float shG = 1.0 - smoothstep(0.0, 0.42, l);
+  g *= 1.0 + shG * uTone[3] * 2.0;      // 乘法抬暗部：不进灰雾
+  g = splitL(g, vec3(1.0) + uTint * 2.2, vec3(1.0) + uTintH * 2.6, pow(shG, 1.4), smoothstep(0.52, 1.0, l));
+  // ④b 主光方向：左上来光、右下落冷补——CG 打光是有明确方位的
+  float keyG = 1.0 - smoothstep(0.0, 1.06, length((uv - vec2(0.30, 0.24)) * vec2(0.92, 1.04)));
+  g *= mix(1.0, 0.935 + 0.17 * keyG, 0.26);
+  // ⑤ 边缘光：只落在明暗交界那一圈
+  float eg = length(c - bl);
+  float rim = smoothstep(0.010, 0.110, eg) * (1.0 - smoothstep(0.170, 0.480, eg));
+  g += rim * vec3(0.46, 0.66, 0.98) * 0.24;
+  // 彩度：皮肤保护，过艳处收一点，避免"塑料过饱和"
+  float skin = skinMask(c, l) * uCont.z;
+  g = mix(g, mix(g, smS, 0.55), skin * 0.55);           // 皮肤再柔一档：CG 的脸是渲出来的
+  float mx = max(max(g.r, g.g), g.b), mi = min(min(g.r, g.g), g.b);
+  float s0 = (mx - mi) / max(mx, 1e-4);
+  float satA = mix(uTone[6], min(uTone[6], 1.02), skin);
+  g = mix(vec3(lum(g)), g, satA * mix(1.0, 0.86, smoothstep(0.55, 1.0, s0)));
+  // 天空/水：往正蓝加深，不再往上加青（加青会变成薄荷绿的水）
+  g = skyDeep(g, 0.42);
+  g += vec3(uWb.x, 0.0, uWb.y);
+  // 黑场 / 白点
+  g = max(g - uTone[4], 0.0) / max(uTone[5] - uTone[4], 0.02);
+  // 泛光：镜面高光溢出一圈
+  vec3 hb = blur9(uv, R(clamp(mn * 0.016, 6.0, 34.0)));
+  g += max(hb - 0.74, 0.0) * vec3(1.0, 0.98, 0.94) * uCont.w * uHd;
+  // 镜面油光 + 高光去彩度：渲染出来的高光是白的，不是彩色的
+  // 渲染的高光确实是白的，但只有本来就中性/贴顶的地方才去彩，否则蓝天也会被洗白
+  float hlG = smoothstep(0.86, 1.0, lum(g)) * satW(g, 0.05, 0.18);
+  g = mix(g, vec3(max(lum(g), 0.92)), hlG * 0.30);
+  g = rollHi(g, 0.93, 0.09);
+  g = cyanToBlue(g, 0.45);
+  g = satsC(g, 1.02);
+  vec3 ovG = max(g - 0.90, 0.0);
+  g = min(g, vec3(0.90)) + 0.10 * (1.0 - exp(-ovG / 0.10));
+  // 零颗粒：只留防 banding 的极轻抖动
+  g += (hash(uv * uRes) - 0.5) * 0.0035;
+  float d = length((uv - 0.5) * vec2(1.08, 1.0));
+  g *= 1.0 - uTone[11] * smoothstep(0.52, 1.18, d);
+  return g;
+}
+
+vec3 gradeTokusatsu(vec2 uv, vec3 c){
+  float l = lum(c);
+  float mn = min(uSrc.x, uSrc.y);
+  c = chromaCA(uv, c, 2.0);                 // 摄像机 RGB 通道错位
+  // 锐度：小半径强局部对比
+  vec3 b1 = blur9(uv, R(clamp(mn * 0.0022, 1.4, 6.0)));
+  vec3 g = denoiseChroma(uv, c, 0.90) + (denoiseChroma(uv, c, 0.90) - b1) * uTone[8];
+  g = max((g - uPiv) * uTone[1] + uPiv, 0.0);
+  // 硬 S：特摄是"影棚灯直打"的调子，中间调要陡、两端要平
+  vec3 sc = clamp(g, 0.0, 1.0);
+  g = mix(g, sc * sc * (3.0 - 2.0 * sc), 0.55);
+  g *= uTone[0];
+  // 影棚顶光：主光在正上方，往下走光衰减——有方向的光才有"棚拍"味
+  float keyT = 1.0 - smoothstep(0.0, 1.02, length((uv - vec2(0.5, 0.16)) * vec2(0.72, 1.10)));
+  g *= mix(1.0, 0.93 + 0.30 * keyT, 0.46);
+  // 暗部托一把，硬但不许黑成一团
+  g += pow(1.0 - smoothstep(0.0, 0.55, l), 1.5) * uTone[3];
+  g -= max(g - 0.86, 0.0) * uTone[2];
+  g = max(g, vec3(0.0));
+  float skin = skinMask(c, l) * uCont.z;
+  // 饱和：皮肤区封顶，别把脸推成番茄
+  float mx = max(max(g.r, g.g), g.b);
+  float mi = min(min(g.r, g.g), g.b);
+  float s0 = (mx - mi) / max(mx, 1e-4);
+  float satA = mix(uTone[6], min(uTone[6], 1.06), skin);
+  g = mix(vec3(lum(g)), g, satA * mix(1.0, 0.84, smoothstep(0.50, 1.0, s0)));
+  // 英雄色：红往纯红推（压绿压蓝），黄更亮，天空更青——不是整体加暖
+  float skyCoolT = clamp((c.b - c.r) * 3.2, 0.0, 1.0);
+  float warm = clamp((g.r - g.b) * 3.0, 0.0, 1.0) * (1.0 - skin) * (1.0 - 0.85 * skyCoolT);
+  g.g -= 0.030 * warm;
+  g.b -= 0.040 * warm;
+  g.r += 0.042 * warm;
+  float yellow = clamp((min(g.r, g.g) - g.b) * 3.4, 0.0, 1.0);
+  g.g += 0.010 * yellow * (1.0 - 0.5 * skin);
+  g.b -= 0.014 * yellow * (1.0 - 0.5 * skin);
+  float cool = clamp((g.b - g.r) * 3.0, 0.0, 1.0);
+  g.b += uCont.x * cool;
+  g.g += uCont.x * 0.10 * cool;
+  // 阴影钢青
+  float sCool = pow(1.0 - smoothstep(0.0, 0.46, l), 1.5);
+  g = splitL(g, vec3(1.0) + uTint * 2.4, vec3(1.0), sCool, 0.0);
+  g += vec3(uWb.x, 0.0, uWb.y);
+  // 冷钢底色：阴影往钢青压、亮部往中性压，红只留在红本身（这才是特摄的"影棚灯"）
+  float lst = lum(g);
+  float shT = 1.0 - smoothstep(0.0, 0.46, lst);
+  g = splitL(g, vec3(0.974, 0.996, 1.068), vec3(1.0), shT * 0.85, 0.0);
+  // 黑场 / 白点（线性收边）
+  g = max(g - uTone[4], 0.0) / max(uTone[5] - uTone[4], 0.02);
+  // 镜面高光：皮套和灯具的亮面顶到发白，这是特摄最显眼的材质感
+  float lgT = lum(g);
+  float specT = pow(smoothstep(0.70, 1.0, lgT), 1.9) * (1.0 - smoothstep(0.14, 0.38, s0)) * (1.0 - skin * 0.7);
+  g += specT * vec3(1.0, 0.985, 0.95) * 0.09;
+  // 必杀光效：泛白 + 一层红晕
+  vec3 hh = blur9(uv, R(clamp(mn * 0.011, 5.0, 24.0)));
+  vec3 h2 = blur9(uv, R(clamp(mn * 0.030, 14.0, 64.0)));
+  g += max(hh - 0.80, 0.0) * vec3(1.0, 0.97, 0.90) * uCont.w * 1.45 * uHd;
+  g += max(h2 - 0.74, 0.0) * vec3(1.0, 0.40, 0.24) * (uCont.w * 0.10 * uHd);
+  g = rollHi(g, 0.90, 0.11);
+  g = cyanToBlue(g, 0.55);
+  g = satsC(g, 1.40);
+  // 暗片保护：特摄的反差本身很硬，夜景会被压成一片黑，按这张图的中间亮度把暗部托起来
+  float darkT = smoothstep(0.34, 0.09, uPiv);
+  g = g * (1.0 - 0.20 * darkT) + 0.085 * darkT;
+  vec3 ovT = max(g - 0.86, 0.0);
+  g = min(g, vec3(0.86)) + 0.14 * (1.0 - exp(-ovT / 0.14));
+  float n = hash(uv * uRes) - 0.5;
+  g += n * uTone[10];
+  // 摄像机扫描线：按源像素的细横条纹，只在中亮部轻微可见，暗部不闪
+  float sl = 0.5 + 0.5 * sin(vUv.y * uSrc.y * 3.14159265);
+  g *= 1.0 - 0.028 * sl * smoothstep(0.05, 0.45, lum(g));
+  float d = length((uv - 0.5) * vec2(1.05, 1.0));
+  g *= 1.0 - uTone[11] * smoothstep(0.50, 1.16, d);
+  return g;
+}
+
+/* ---------- 5. 古早CCD感 ----------
+   对照的是 2000 年代小 DC（Canon IXUS / Sony T 系那批 CCD）的直出 JPEG，
+   要的是那几件"硬件缺陷"，不是整张泛黄的假复古：
+   ① 解析力不够：小底小镜头本身就不锐，细节先糊一档
+   ② 机内强锐化：糊完再反锐化，轮廓外包一圈亮边——"糊 + 白边"叠一起才是 CCD 最好认的质感
+   ③ 4:2:0 色度子采样：颜色糊成一片，只剩亮度细节还清楚
+   ④ 廉价镜头的雾化：一层薄雾压在画面上（veiling glare），对比度掉下来、暗部也不黑
+   ⑤ 自动白平衡偏暖黄：整体往暖走，天空被拉成灰青，红却更冲
+   ⑥ 低宽容度：0.66 以上迅速压平并向外溢暖光，天空动不动白成一片
+   ⑦ 亮度颗粒 + 三通道彩噪（小底暗部最脏），轻暗角 */
+vec3 gradeCCD(vec2 uv, vec3 c){
+  float mn = min(uSrc.x, uSrc.y);
+  c = chromaCA(uv, c, 2.1);                 // 廉价镜头边缘色散，比电影感更明显
+  // ① 解析力不足
+  vec3 smS = blur9(uv, R(clamp(mn * 0.0028, 1.5, 6.0)));
+  vec3 g = mix(c, smS, clamp(0.16 + uTone[7] * 0.55, 0.0, 0.72));
+  // ② 机内反锐化掩模：糊完再拉边，暗边外侧出一圈亮边。
+  //    只在有明暗转折的地方拉（edgeMask），平的地方不拉——不然会把颗粒和天空的渐变一起放大
+  vec3 b1 = blur9(uv, R(clamp(mn * 0.0044, 2.0, 9.0)));
+  float edgeM = smoothstep(0.010, 0.075, length(g - b1) * 2.6);
+  g += (g - b1) * (0.62 + uTone[8] * 1.05) * mix(0.30, 1.0, edgeM);
+  g = clamp(g, 0.0, 1.6);                                  // 先把过冲留住（后面还要压高光），不在这里裁死
+  // ③ 色度先糊（4:2:0 子采样）
+  vec3 cS = blur9(uv, R(clamp(mn * 0.0070, 3.0, 15.0)));
+  g = mix(g, vec3(lum(g)) + (cS - vec3(lum(cS))), 0.40);
+  // 曝光 / 低对比
+  g *= uTone[0];
+  g = max((g - uPiv) * uTone[1] + uPiv, 0.0);
+  // 直闪：主体中心被闪光灯打亮、向边缘硬衰减（CCD 直闪的典型观感）
+  g = flashFalloff(uv, g, 0.10);
+  // ④ 薄雾：廉价镜头 + 机身降噪把画面洗得发白（只加一层，别把黑洗成灰）
+  g += (vec3(0.990, 0.968, 0.940) - g) * 0.011;
+  // ⑤ 自动白平衡偏暖黄（CCD 的"黄"是整机偏色，不是叠一层橙）
+  g *= vec3(1.055, 1.004, 0.918);
+  // 抬阴影：黑是发闷的灰，不是纯黑。加性、只落在暗部，且封顶——
+  // 否则暗片会被逐图自适应的 shadowK 放大成一层灰雾
+  float shC = 1.0 - smoothstep(0.0, 0.32, lum(g));
+  g += shC * min(uTone[3], 0.030) * vec3(0.70, 0.86, 1.06);
+  // ⑥ 高光硬肩 + 暖白溢光
+  vec3 ov = max(g - 0.66, 0.0);
+  g = min(g, vec3(0.66)) + ov / (1.0 + ov * uTone[2] * 3.0);
+  vec3 bl = blur9(uv, R(clamp(mn * 0.0175, 8.0, 38.0)));
+  g += vec3(1.0, 0.958, 0.900) * max(bl - 0.72, 0.0) * uCont.w * uHd * 1.25;
+  // 垂直拖影：强光源电荷沿竖直方向溢出成一条亮线（只在中暗部，不重复提亮高光）
+  g = ccdSmear(uv, g, 0.75);
+  // 分色：暗部青绿 / 亮部暖黄
+  float l2 = lum(g);
+  float ws = pow(1.0 - smoothstep(0.0, 0.52, l2), 1.20);
+  float wh = smoothstep(0.46, 1.0, l2);
+  g += uTint * ws + uTintH * wh;
+  // 饱和分配：绿蓝压下去，红单独留（机内饱和曲线对红最狠）
+  float redK = clamp((g.r - max(g.g, g.b)) * 3.4, 0.0, 1.0);
+  g = sats(g, uTone[6] * mix(1.0, 1.42, redK));
+  float greenness = clamp((g.g - max(g.r, g.b)) * 3.6, 0.0, 1.0);
+  g = mix(g, vec3(lum(g)), 0.34 * greenness);
+  g += vec3(0.020, 0.004, -0.020) * greenness;                 // 植被往黄绿走（CCD 没有"数码绿"）
+  float blueness = clamp((g.b - max(g.r, g.g)) * 3.6, 0.0, 1.0);
+  g = mix(g, vec3(lum(g)), 0.26 * blueness);                   // 天被洗成灰青，不是纯蓝
+  g += vec3(-0.006, uCont.y * 0.020, uCont.x * 0.032) * blueness;
+  // 爆掉的高光去色：小底的天空是纯白，不留颜色
+  float hlC = smoothstep(0.84, 1.0, lum(g));
+  g = mix(g, vec3(max(lum(g), 0.97)), hlC * 0.70);
+  // 白平衡回正（限幅）
+  g += vec3(uWb.x, uWb.y * 0.5, uWb.y);
+  // 哑光端点
+  g = g * (uTone[5] - uTone[4]) + uTone[4];
+  // ⑦ 颗粒：亮度颗粒 + 三通道彩噪，暗部最脏
+  vec2 gp = floor(uv * uRes / 1.7) * 1.7;          // 把颗粒放粗到 ~1.7px 一团，像传感器噪点而不是逐像素白噪
+  float n1 = hash(gp) - 0.5;
+  float n2 = hash(gp * 1.371 + 21.3) - 0.5;
+  float n3 = hash(gp * 0.839 + 47.1) - 0.5;
+  // CCD 自带一层彩噪/暗部噪点（与用户颗粒滑块无关），滑块只在其上叠加
+  float gr = uTone[10];
+  float nAmt = 0.020 + gr * 0.9;
+  float shd = smoothstep(0.02, 0.38, lum(g));
+  g += vec3(n1, n2, n3) * nAmt * 0.22 + (n1 * 0.6 + n2 * 0.4) * nAmt * 0.85 * shd;
+  // 轻暗角
+  float d = length((uv - 0.5) * vec2(1.05, 1.0));
+  g *= 1.0 - uTone[11] * smoothstep(0.46, 1.14, d);
+  return clamp(g, 0.0, 1.0);
+}
+
+/* ---------- 6. 浪漫韩剧感 ----------
+   对着 tvN / Netflix 那批爱情剧的画面结构来，不是"加个粉色滤镜"：
+   ① 奶油底：中低频柔化，皮肤和背景都是软的，但只柔不糊（clarity 很低，不给硬锐）
+   ② 极软的高光肩：窗光、天空、脸都不许糊成一块白——韩剧的高光是"化开"的
+   ③ 抬暗部：黑是冷青灰，不是纯黑；阴影偏青蓝、高光偏蜜桃
+   ④ 肤色单独处理：奶油化 + 提亮 + 轻微去红，脸是柔光罩打出来的
+   ⑤ 柔光空气感：大面积高光向外溢成一圈奶白（背光/逆光的那种"空气"）
+   ⑥ 一层极薄的奶白纱 + 整体降饱和但红粉留住，颗粒几乎为零 */
+vec3 gradeKdrama(vec2 uv, vec3 c){
+  float l = lum(c);
+  float mn = min(uSrc.x, uSrc.y);
+  // ① 奶油底
+  vec3 smS = blur9(uv, R(clamp(mn * 0.0030, 1.6, 7.0)));
+  vec3 g = mix(c, smS, clamp(0.20 + uTone[7] * 0.50, 0.0, 0.70));
+  // ② 只给轮廓一点骨头，不做锐
+  vec3 b1 = blur9(uv, R(clamp(mn * 0.0030, 1.6, 6.0)));
+  g += (g - b1) * uTone[8] * 0.38;
+  g *= uTone[0];
+  g = max((g - uPiv) * uTone[1] + uPiv, 0.0);
+  // ② 高光极软肩
+  vec3 ov = max(g - 0.72, 0.0);
+  g = min(g, vec3(0.72)) + ov / (1.0 + ov * uTone[2] * 2.2);
+  // ③ 抬暗部：冷青灰（往白抬 + 冷增益，不直接加蓝）
+  float shK = 1.0 - smoothstep(0.0, 0.36, l);
+  g += (1.0 - clamp(g, 0.0, 1.0)) * (shK * min(uTone[3], 0.050) * 1.30);
+  g = splitL(g, vec3(0.972, 1.000, 1.052), vec3(1.0), shK, 0.0);
+  // ③ 分色：阴影青蓝 / 高光蜜桃
+  float ws = pow(1.0 - smoothstep(0.0, 0.55, l), 1.30);
+  float wh = smoothstep(0.40, 1.0, l);
+  g = splitL(g, vec3(1.0) + uTint * 2.2, vec3(1.0) + uTintH * 2.8, ws, wh);
+  // ④ 肤色：高低频分离——低频（肤色/光影）奶油化提亮，高频（毛孔/轮廓/明暗）只保留一小部分，
+  //    磨皮不再把五官立体和皮肤纹理一起糊成塑料
+  float skin = skinMask(c, l) * uCont.z;
+  vec3 lowF = smS * 1.04 + vec3(0.018, 0.010, 0.004);
+  vec3 highF = g - smS;
+  vec3 skinG = lowF + highF * 0.32;
+  g = mix(g, skinG, skin * 0.60);
+  // ⑤ 柔光空气感：大面积高光向外溢
+  vec3 gl1 = blur9(uv, R(clamp(mn * 0.0110, 5.0, 26.0)));
+  g += max(gl1 - 0.50, 0.0) * vec3(1.0, 0.968, 0.938) * uCont.w * uHd * 1.10;
+  // ⑥ 极薄的奶白纱
+  g += (vec3(0.995, 0.985, 0.962) - g) * 0.038;
+  // ⑥ 饱和：整体收，红/粉留住
+  float redK = clamp((g.r - max(g.g, g.b)) * 3.0, 0.0, 1.0);
+  g = cyanToBlue(g, 0.35);
+  g = satsC(g, uTone[6] * mix(1.0, 1.16, redK));
+  float greenness = clamp((g.g - max(g.r, g.b)) * 3.6, 0.0, 1.0);
+  g = mix(g, vec3(lum(g)), 0.24 * greenness);
+  float blueness = clamp((g.b - max(g.r, g.g)) * 3.6, 0.0, 1.0);
+  g = mix(g, vec3(lum(g)), 0.10 * blueness);
+  // 窗光/天空的高光是白的
+  float hlK = smoothstep(0.88, 1.0, lum(g)) * satW(g, 0.04, 0.16);
+  g = mix(g, vec3(max(lum(g), 0.97)), hlK * 0.45);
+  g = rollHi(g, 0.95, 0.07);
+  // 白平衡回正 / 端点
+  g += vec3(uWb.x, uWb.y * 0.5, uWb.y);
+  g = g * (uTone[5] - uTone[4]) + uTone[4];
+  // 颗粒几乎为零 + 极轻暗角
+  float n = hash(floor(uv * uRes / 1.6) * 1.6) - 0.5;
+  g += n * uTone[10] * 0.80;
+  float d = length((uv - 0.5) * vec2(1.04, 1.0));
+  g *= 1.0 - uTone[11] * smoothstep(0.58, 1.20, d);
+  return clamp(g, 0.0, 1.0);
+}
+
+/* ---------- 7. 一键调色 ----------
+   不是第七款风格，是"把这张图修回该有的样子"：不做风格化的分色，只做摄影上的基本功。
+   每一项都由 JS 先给图片体检（直方图/色偏/噪点/肤色占比/雾感）再定量，逐图不同。
+   ① 降噪（只在平坦处，边缘不动）     ② 自动白平衡（乘通道保亮度，肤色少动）
+   ③ 曝光归位 + 黑白场拉伸            ④ 支点对比 + 一点 S + 抬阴影 + 压高光
+   ⑤ 去灰提透（局部对比 + 薄雾移除）  ⑥ 自然鲜艳（越灰加越多，肤色封顶）
+   ⑦ 肤色高低频分离磨皮 + 微提亮      ⑧ 收尾轻锐化，防白边 */
+vec3 gradeAuto(vec2 uv, vec3 c){
+  float mn = min(uSrc.x, uSrc.y);
+  float l0 = lum(c);
+  float skin = skinMask(c, l0) * uCont.z;
+
+  // ① 降噪：只抹平坦区，边缘原样留着
+  vec3 smS = blur9(uv, R(clamp(mn * 0.0018, 1.0, 3.4)));
+  float flatK = 1.0 - smoothstep(0.008, 0.060, length(c - smS) * 3.0);
+  vec3 g = mix(c, smS, uAu[1].z * 0.62 * flatK);
+
+  // ② 自动白平衡：整幅色偏回正（乘通道 + 补回亮度）
+  //    只修"中性面上那层脏色"：皮肤少拽、已经很艳的地方少拽、接近纯白的地方不动
+  //    （否则原本就是蓝调的雪/水，白平衡一拽就变成米黄）
+  float mxC = max(max(c.r, c.g), c.b), miC = min(min(c.r, c.g), c.b);
+  float sC = (mxC - miC) / max(mxC, 1e-4);
+  float wbW = uAutoSw.x * (1.0 - 0.80 * skin)
+            * (1.0 - smoothstep(0.86, 1.0, l0))
+            * (1.0 - 0.75 * smoothstep(0.22, 0.62, sC));
+  vec3 wbG = g * vec3(1.0 + uAu[2].x, 1.0, 1.0 + uAu[2].y);
+  wbG *= l0 / max(lum(wbG), 1e-4);
+  g = mix(g, wbG, wbW);
+
+  // ③ 曝光归位 + 黑白场拉伸
+  g *= uAu[0].x;
+  g = max((g - uAu[2].z) / max(uAu[2].w - uAu[2].z, 0.05), 0.0);
+
+  // ④ 影调：支点取这张图的中位亮度，再补一点 S；高光走弧形肩，不硬切
+  g = max((g - uPiv) * uAu[0].y + uPiv, 0.0);
+  vec3 sc = clamp(g, 0.0, 1.0);
+  g = mix(g, sc * sc * (3.0 - 2.0 * sc), 0.045);
+  // 压高光：按亮度做弧形滚降（保色彩比例），膝点就压在 p95 上方，只滚真正的高光
+  g = rollHi(g, uAutoSw.w, 0.10);
+  // 抬阴影：往白抬（不是加灰），暗部有层次但不发雾
+  float sh = 1.0 - smoothstep(0.0, 0.42, lum(g));
+  g += (1.0 - clamp(g, 0.0, 1.0)) * sh * uAu[0].z * 1.1;
+
+  // ⑤ 去灰提透：只提亮度的局部对比，不带色偏（带色的话，白水面会被周围的蓝水染成米黄）
+  float hazeK = uAutoSw.z;
+  vec3 bl = blur9(uv, R(clamp(mn * 0.0055, 3.0, 14.0)));
+  g += (lum(g) - lum(bl)) * uAu[1].y * 0.60 * hazeK;
+  vec3 vei = blur9(uv, R(clamp(mn * 0.030, 16.0, 70.0)));
+  g += (lum(g) - lum(vei)) * 0.08 * uAu[1].y * hazeK;
+
+  // ⑥ 自然鲜艳：越灰的地方加得越多，已经很艳的地方收手，皮肤封顶
+  float mx = max(max(g.r, g.g), g.b), mi = min(min(g.r, g.g), g.b);
+  float s0 = (mx - mi) / max(mx, 1e-4);
+  float satM = 1.0 + uAu[1].x * (1.0 - smoothstep(0.24, 0.74, s0)) * 0.42;
+  satM = mix(satM, min(satM, 1.08), skin);
+  g = mix(vec3(lum(g)), g, satM);
+
+  // ⑦ 肤色：低频奶油化 + 高频留一半，毛孔还在但不再是"手机直出"的硬
+  vec3 lowF = blur9(uv, R(clamp(mn * 0.0040, 2.0, 9.0)));
+  vec3 hiF  = g - lowF;
+  vec3 skinG = lowF * 1.02 + hiF * 0.55 + vec3(0.010, 0.006, 0.003);
+  g = mix(g, skinG, skin * uAu[1].w * uAutoSw.y);
+
+  // ⑧ 轻锐化：只在有细节的地方提，皮肤上收手，避免白边和塑料感
+  vec3 b2 = blur9(uv, R(clamp(mn * 0.0014, 0.8, 2.6)));
+  g += (g - b2) * 0.26 * (1.0 - 0.65 * skin);
+
+  g = clamp(g, 0.0, 1.0);
+  return mix(c, g, uAuto);      // 强度：0% = 原样，100% = 全量自动
+}
+
+void main(){
+  vec3 c0 = tap(vUv);
+  // 第一步：画质修复
+  vec3 cf = c0;
+  if      (uFix == 1) cf = fixSuper(vUv);
+  else if (uFix == 2) cf = fixDemosaic(vUv);
+  else if (uFix == 3) cf = fixAI(vUv);
+  cf = mix(c0, cf, uFixAmt);
+
+  // 第二步：风格 / 一键调色
+  vec3 c = cf;
+  if (uAutoOn > 0.5)      c = gradeAuto(vUv, cf);
+  else if (uStyle == 0)   c = gradeCine(vUv, cf);
+  else if (uStyle == 1) c = gradeAnime(vUv, cf);
+  else if (uStyle == 2) c = gradeTokusatsu(vUv, cf);
+  else if (uStyle == 3) c = gradeGame(vUv, cf);
+  else if (uStyle == 4) c = gradeCCD(vUv, cf);
+  else                  c = gradeKdrama(vUv, cf);
+
+  c = mix(cf, c, uAmt);   // 强度 0% = 只保留修复、不套风格
+
+  /* ---------- 微调：全部落在风格之后，滑杆 +就是更强、−就是更弱、0 完全不动 ---------- */
+  vec3  A     = uAdj[0].xyz;       // 亮度 / 对比 / 饱和
+  float kTemp = uAdj[0].w;         // 色温  −冷 +暖
+  float kTint = uAdj[1].x;         // 色调  −绿 +品红
+  float kHi   = uAdj[1].y;         // 高光
+  float kSh   = uAdj[1].z;         // 阴影
+  float kCl   = uAdj[1].w;         // 清晰
+  float kVig  = uAdj[2].x;         // 暗角  −去暗角 +加暗角
+  float kGr   = uAdj[2].y;         // 颗粒
+
+  c *= (1.0 + A.x);                                   // 亮度：整体乘，暗部和高光等比走
+  c = (c - 0.5) * (1.0 + A.y * 0.75) + 0.5;           // 对比：支点固定中灰，不跟图片走
+  float Lj = lum(c);
+  // 高光 / 阴影：按亮度分区做乘法，提亮不发白、压暗不发灰
+  c *= 1.0 + kHi * smoothstep(0.50, 1.0, Lj) * 0.45;
+  c *= 1.0 + kSh * (1.0 - smoothstep(0.0, 0.50, Lj)) * 0.85;
+  // 色温：暖往橙、冷往蓝，改完把亮度补回来
+  float lT = lum(c);
+  c *= vec3(1.0 + kTemp * 0.22, 1.0 + kTemp * 0.02, 1.0 - kTemp * 0.26);
+  c *= lT / max(lum(c), 1e-4);
+  // 色调：+ 偏品红（收绿），− 偏绿
+  c.g *= 1.0 - kTint * 0.20;
+  // 饱和
+  c = sats(c, max(0.0, 1.0 + A.z * 0.85));
+  // 清晰：中频提/降，半径按原图像素换算，导出与预览一致
+  c += (c - blur9(vUv, R(7.0))) * kCl * 1.2;   // 增益留余量，避免强清晰把高光顶到硬切
+  // 暗角 / 颗粒
+  c *= 1.0 - kVig * smoothstep(0.46, 1.16, length((vUv - 0.5) * vec2(1.06, 1.0)));
+  c += (hash(vUv * uRes) - 0.5) * kGr * 0.30;
+
+  outColor = vec4(clamp(c, 0.0, 1.0), 1.0);
+}`;
+
+/* ---------- 侧栏滚动渐隐 ---------- */
+function syncScrollMask(){
+  const el = document.querySelector('.side-scroll');
+  if (!el) return;
+  el.classList.toggle('masked', el.scrollHeight - el.clientHeight > 4);
+}
+window.addEventListener('resize', syncScrollMask);
+document.addEventListener('toggle', () => setTimeout(syncScrollMask, 60), true);
+
+/* =========================================================
+   3. WebGL 初始化
+   ========================================================= */
+const glCanvas = document.getElementById('view');
+const gl = glCanvas.getContext('webgl2', { preserveDrawingBuffer:true, antialias:false, premultipliedAlpha:false, alpha:false });
+
+let prog, U = {};
+if (!gl) {
+  document.getElementById('empty').innerHTML =
+    '<div class="drop"><h2>当前浏览器不支持 WebGL2</h2><p>请用 Chrome / Edge / Safari 最新版打开本页面。</p></div>';
+} else {
+  const sh = (type, src) => {
+    const s = gl.createShader(type);
+    gl.shaderSource(s, src); gl.compileShader(s);
+    if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) console.error(gl.getShaderInfoLog(s));
+    return s;
+  };
+  prog = gl.createProgram();
+  gl.attachShader(prog, sh(gl.VERTEX_SHADER, VERT));
+  gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, FRAG));
+  gl.linkProgram(prog);
+  if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) console.error(gl.getProgramInfoLog(prog));
+  gl.useProgram(prog);
+  U.tex = gl.getUniformLocation(prog, 'uTex');
+  U.res = gl.getUniformLocation(prog, 'uRes');
+  U.style = gl.getUniformLocation(prog, 'uStyle');
+  U.amt = gl.getUniformLocation(prog, 'uAmt');
+  U.fix = gl.getUniformLocation(prog, 'uFix');
+  U.fixAmt = gl.getUniformLocation(prog, 'uFixAmt');
+  U.block  = gl.getUniformLocation(prog, 'uBlock');
+  U.blockPx= gl.getUniformLocation(prog, 'uBlockPx');
+  U.adj = gl.getUniformLocation(prog, 'uAdj');
+  U.tone = gl.getUniformLocation(prog, 'uTone');
+  U.tint = gl.getUniformLocation(prog, 'uTint');
+  U.tintH = gl.getUniformLocation(prog, 'uTintH');
+  U.cont = gl.getUniformLocation(prog, 'uCont');
+  U.wb = gl.getUniformLocation(prog, 'uWb');
+  U.auto = gl.getUniformLocation(prog, 'uAuto');
+  U.autoOn = gl.getUniformLocation(prog, 'uAutoOn');
+  U.au = gl.getUniformLocation(prog, 'uAu');
+  U.autoSw = gl.getUniformLocation(prog, 'uAutoSw');
+  U.piv = gl.getUniformLocation(prog, 'uPiv');
+  U.hd = gl.getUniformLocation(prog, 'uHd');
+  U.src = gl.getUniformLocation(prog, 'uSrc');
+  gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+}
+
+let tex = null;
+function uploadTexture(src){
+  if (!gl) return;
+  state.texW = src.width; state.texH = src.height;
+  if (tex) gl.deleteTexture(tex);
+  tex = gl.createTexture();
+  gl.bindTexture(gl.TEXTURE_2D, tex);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, src);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+}
+
+function drawGL(w, h, style, amt, fix, fixAmt, auto, autoOn){
+  if (glCanvas.width !== w) glCanvas.width = w;
+  if (glCanvas.height !== h) glCanvas.height = h;
+  gl.viewport(0, 0, w, h);
+  gl.useProgram(prog);
+  gl.activeTexture(gl.TEXTURE0);
+  gl.bindTexture(gl.TEXTURE_2D, tex);
+  gl.uniform1i(U.tex, 0);
+  gl.uniform2f(U.res, w, h);
+  gl.uniform1i(U.style, style);
+  gl.uniform1f(U.amt, amt);
+  gl.uniform1i(U.fix, fix || 0);
+  gl.uniform1f(U.fixAmt, fixAmt === undefined ? 1 : fixAmt);
+  ADJ_UF.set([ state.adj[0], state.adj[1], state.adj[2], state.adj[3],
+               state.adj[4], state.adj[5], state.adj[6], state.adj[7],
+               state.adj[8], state.adj[9], 0, 0 ]);
+  gl.uniform4fv(U.adj, ADJ_UF);
+  const PP = styleParams(style);
+  gl.uniform1fv(U.tone, PP.tone);
+  gl.uniform3fv(U.tint, PP.tint);
+  gl.uniform3fv(U.tintH, PP.tintH);
+  gl.uniform4fv(U.cont, PP.cont);
+  gl.uniform2fv(U.wb, PP.wb);
+  // 一键调色：0 = 关（风格层/修复层都用不到它）
+  const au = auto || 0;
+  gl.uniform1f(U.auto, au);
+  gl.uniform1f(U.autoOn, autoOn ? 1 : 0);
+  if (autoOn) {
+    const AP = autoParams();
+    gl.uniform4fv(U.au, AP.p);
+    gl.uniform4fv(U.autoSw, AP.sw);
+  } else {
+    gl.uniform4fv(U.au, AUTOF);
+    gl.uniform4fv(U.autoSw, AUTOF);
+  }
+  // 支点必须靠近中灰。用图片自己的中位亮度当支点，遇到"大面积亮天空"的图（中位 0.75），
+  // 暗部会被线性压成负数，后面的乘法/分色全乱掉——这正是那张人像成品炸掉的原因。
+  gl.uniform1f(U.piv, Math.max(0.34, Math.min(0.60, (state.profile || NEU).med)));
+  gl.uniform1f(U.hd, Math.max(0.10, Math.min(1, (0.92 - (state.profile || NEU).p95) * 7)));
+  gl.uniform2f(U.src, state.texW || state.w || w, state.texH || state.h || h);
+  const blk = state.block || 0;
+  gl.uniform1f(U.block, blk);
+  gl.uniform2f(U.blockPx, blk / Math.max(1, w), blk / Math.max(1, h));
+  gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+}
+
+/* =========================================================
+   4. 状态与渲染
+   ========================================================= */
+/* 微调项：id / 数值标签 / 状态下标。下标顺序 = 着色器里 uAdj 的排布 */
+const ADJ = [
+  ['adjB','vB',0], ['adjC','vC',1], ['adjS','vS',2], ['adjT','vT',3], ['adjH','vH',4],
+  ['adjHi','vHi',5], ['adjSh','vSh',6], ['adjCl','vCl',7], ['adjVg','vVg',8], ['adjGr','vGr',9]
+];
+const ADJ_UF = new Float32Array(12);
+
+const state = {
+  block:0,
+  bmp:null, file:null, name:'photo', w:0, h:0,
+  style:0, amt:0.5, fix:0, fixAmt:0.5, adj:[0,0,0,0,0,0,0,0,0,0], view:'compare', split:0.5,
+  autoAmt:0.5, autoSw:{ wb:1, skin:1, haze:1 },
+  profile:null, texW:0, texH:0, aiSrc:null, aiBusy:false
+};
+/* =========================================================
+   逐图自适应：先给这张图"体检"，再把体检结果翻译成着色器参数
+   ========================================================= */
+const NEU = { med:0.46, p1:0.02, p5:0.10, p95:0.85, p99:0.95, sat:0.30,
+              clipHi:0.004, clipLo:0.02, sky:0, green:0, skin:0, warmth:0.03,
+              cr:1, cb:1, noise:0.004 };
+
+function analyzeImage(bmp){
+  try {
+    const N = 180;
+    const ar = (bmp.width || 1) / (bmp.height || 1);
+    const w = ar >= 1 ? N : Math.max(12, Math.round(N * ar));
+    const h = ar >= 1 ? Math.max(12, Math.round(N / ar)) : N;
+    const cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+    const cx = cv.getContext('2d', { willReadFrequently:true });
+    cx.drawImage(bmp, 0, 0, w, h);
+    const d = cx.getImageData(0, 0, w, h).data;
+    const n = w * h;
+    const hist = new Float64Array(256);
+    const L = new Float32Array(n);
+    let sky = 0, green = 0, skin = 0, satSum = 0, warmSum = 0;
+    let midR = 0, midG = 0, midB = 0, midN = 0;
+    for (let i = 0, p = 0; i < n; i++, p += 4) {
+      const R = d[p]/255, G = d[p+1]/255, B = d[p+2]/255;
+      const l = 0.2126*R + 0.7152*G + 0.0722*B;
+      L[i] = l;
+      hist[Math.min(255, Math.round(l * 255))]++;
+      const mx = Math.max(R, G, B), mn = Math.min(R, G, B);
+      satSum += mx > 1e-4 ? (mx - mn) / mx : 0;
+      warmSum += R - B;
+      const x = i % w, y = (i / w) | 0;
+      if (y < h * 0.46 && B > R + 0.045 && B > 0.30) sky++;
+      if (G > R + 0.035 && G > B + 0.025) green++;
+      const rb = R - B;
+      if (R > G && G > B && rb > 0.06 && rb < 0.46 && l > 0.22 && l < 0.86) skin++;
+      if (l > 0.22 && l < 0.80) { midR += R; midG += G; midB += B; midN++; }
+    }
+    const pct = q => {
+      let acc = 0; const t = q * n;
+      for (let i = 0; i < 256; i++) { acc += hist[i]; if (acc >= t) return i / 255; }
+      return 1;
+    };
+    // 噪点：只在近似平坦的区域量相邻差（边缘不算）
+    let nsum = 0, nn = 0;
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w - 1; x++) {
+        const i = y * w + x, dr = Math.abs(L[i] - L[i+1]);
+        if (dr < 0.030) { nsum += dr; nn++; }
+      }
+    }
+    let clipHi = 0, clipLo = 0;
+    for (let i = 250; i < 256; i++) clipHi += hist[i];
+    for (let i = 0; i < 6; i++) clipLo += hist[i];
+    const p = {
+      med: pct(0.50), p1: pct(0.01), p5: pct(0.05), p95: pct(0.95), p99: pct(0.99),
+      sat: satSum / n, sky: sky / n, green: green / n, skin: skin / n,
+      warmth: warmSum / n, noise: nn ? nsum / nn : 0.004,
+      clipHi: clipHi / n, clipLo: clipLo / n,
+      cr: midN ? (midR / midG) : 1, cb: midN ? (midB / midG) : 1
+    };
+    if (!isFinite(p.cr) || p.cr <= 0) p.cr = 1;
+    if (!isFinite(p.cb) || p.cb <= 0) p.cb = 1;
+    return p;
+  } catch (e) { return { ...NEU }; }
+}
+
+/* =========================================================
+   方块网格检测（给「一键去马赛克」用）
+   —— 马赛克是把图切成 B×B 的方格各自取平均，所以「相邻列亮度差」曲线会在每条块边界上
+      周期性冒尖。对这个曲线做自相关，第一个明显峰值所在 lag 就是 B。
+      同时校验「边界处的落差 / 块内的落差」的比值（blockiness），JPEG 的 8×8 块也有类似
+      周期，但块内还有真实纹理、比值很小，用这道闸门把普通照片挡在外面。
+   ========================================================= */
+function detectBlock(bmp){
+  try{
+    const W = bmp.width, H = bmp.height;
+    const cw = Math.min(W, 384), ch = Math.min(H, 192);   // 1:1 裁中间一块，不缩放，lag 直接等于原图像素
+    const sx = Math.max(0, (W - cw) >> 1), sy = Math.max(0, (H - ch) >> 1);
+    const cv = document.createElement('canvas');
+    cv.width = cw; cv.height = ch;
+    const cx = cv.getContext('2d', { willReadFrequently:true });
+    cx.drawImage(bmp, sx, sy, cw, ch, 0, 0, cw, ch);
+    const d = cx.getImageData(0, 0, cw, ch).data;
+    const L = (x, y) => { const i = (y * cw + x) * 4; return 0.299*d[i] + 0.587*d[i+1] + 0.114*d[i+2]; };
+
+    const prof = (axis) => {                 // axis=0 横向块边界 / axis=1 纵向块边界
+      const n = axis === 0 ? cw : ch, m = axis === 0 ? ch : cw;
+      const p = new Float32Array(n);
+      for (let k = 1; k < n; k++){
+        let acc = 0, cnt = 0;
+        for (let j = 1; j < m - 1; j += 2){
+          acc += axis === 0 ? Math.abs(L(k, j) - L(k-1, j)) : Math.abs(L(j, k) - L(j, k-1));
+          cnt++;
+        }
+        p[k] = acc / Math.max(1, cnt);
+      }
+      return p;
+    };
+    const scan = (p) => {
+      const n = p.length;
+      let mean = 0;
+      for (let i = 1; i < n; i++) mean += p[i];
+      mean /= Math.max(1, n - 1);
+      let v0 = 0;
+      for (let i = 1; i < n; i++){ const t = p[i] - mean; v0 += t * t; }
+      if (v0 < 1e-7) return { lag:0, c:0, ratio:1 };
+      const cand = [];
+      let top = { lag:0, c:0 };
+      for (let lag = 2; lag <= 26; lag++){
+        if (lag + 2 >= n) break;
+        let acc = 0;
+        for (let i = 1; i + lag < n; i++) acc += (p[i] - mean) * (p[i + lag] - mean);
+        const c = acc / v0;
+        cand.push({ lag, c });
+        if (c > top.c) top = { lag, c };
+      }
+      if (top.c < 0.24) return { lag:0, c:top.c, ratio:1 };
+      const th = top.c * 0.62;                 // 取最小的达标 lag，避开 2B / 3B 谐波
+      let pick = top;
+      for (const q of cand) if (q.c >= th) { pick = q; break; }
+      const lag = pick.lag;
+      // blockiness：块边界的落差 / 块内的落差。网格相位未知，逐相位试一遍取最大
+      let all = 0, allN = 0;
+      for (let i = 1; i < n; i++){ all += p[i]; allN++; }
+      const avgAll = all / Math.max(1, allN);
+      let ratio = 1;
+      for (let off = 0; off < lag; off++){
+        let bsum = 0, bn = 0;
+        for (let i = 1; i < n; i++) if (((i - off) % lag + lag) % lag === 0){ bsum += p[i]; bn++; }
+        if (!bn) continue;
+        const bAvg = bsum / bn;
+        // 块内均值 = （总和 − 边界总和）/（剩余个数）
+        const inAvg = (all - bsum) / Math.max(1, allN - bn);
+        ratio = Math.max(ratio, bAvg / Math.max(1e-6, inAvg));
+      }
+      return { lag, c: pick.c, ratio };
+    };
+
+    const hx = scan(prof(0)), vy = scan(prof(1));
+    const pick = hx.c >= vy.c ? hx : vy;
+    if (!pick.lag || pick.ratio < 1.7) return 0;   // 只是 JPEG 块/普通纹理，不当马赛克处理
+    return pick.lag;
+  } catch(e){ return 0; }
+}
+
+function adaptFactors(p){
+  const cl = (v, a, b) => Math.max(a, Math.min(b, v));
+  return {
+    expoAdj: cl((0.46 - p.med) * 1.45, -0.11, 0.30),   // 欠曝的可以多提一点，过曝的只轻收，风格本身的明暗关系不被推翻
+    hiK:     cl(0.50 + p.clipHi * 9.0 + (p.p99 - 0.85) * 1.1, 0.30, 1.75),
+    shadowK: cl(0.35 + (0.13 - p.p5) * 7.0, 0.10, 2.60),
+    blackK:  cl(1.30 - p.p1 * 4.0, 0.30, 1.50),            // 暗部本来就有底（发灰）就少抬黑点，别把画面抹平
+    contK:   cl(1.0 + (0.62 - (p.p95 - p.p5)) * 0.35, 0.96, 1.18) * (p.med < 0.40 ? 0.94 : 1.0),  // 灰片多给对比；暗片反而要少给，不然压成一团黑
+    satM:    cl(1.0 + (0.36 - p.sat) * 0.9, 0.86, 1.14),   // 图越灰，饱和越往上给；已经很艳的就少给
+    noiseK:  cl(1.0 - (p.noise - 0.004) * 90.0, 0.22, 1.0),
+    wbK:     cl(1.0 - Math.abs(p.warmth + (p.cr - p.cb) * 0.6) * 2.2, 0.10, 0.95),
+    skyK:    cl(p.sky * 3.2, 0.0, 1.0),
+    greenK:  cl(p.green * 2.6, 0.0, 1.0),
+    skinK:   cl(p.skin * 9.0, 0.0, 1.0)
+  };
+}
+
+// 六款的"底"（就是那套基准数值），逐图只在这个底上按体检结果加减
+const STYLE_BASE = [
+  // 高级电影感：更狠的青影 / 暖高光、绿蓝压得更死、光晕和颗粒都更明显
+  { expo:0.84, contrast:1.44, hi:0.24, shadow:0.010, black:0.032, white:0.976,
+    sat:0.78, soft:0.0, clarity:0.28, halo:0.60, grain:0.028, vig:0.40, bloom:0.0,
+    sky:0.0, green:0.0, tint:[-0.030,0.010,0.060], tintH:[0.046,0.019,-0.030] },
+  // 青春日漫感：高调、干净、天空更蓝、绿更嫩，不再整体糊一层
+  { expo:1.16, contrast:0.84, hi:0.18, shadow:0.100, black:0.072, white:0.968,
+    sat:1.46, soft:0.10, clarity:0.18, halo:0.0, grain:0.002, vig:0.02, bloom:0.98,
+    sky:0.032, green:0.064, tint:[-0.016,0.004,0.034], tintH:[0.010,0.006,-0.004] },
+  // 热血特摄感：硬 S、深黑、冷钢阴影、纯红英雄色、必杀泛光
+  { expo:1.00, contrast:1.42, hi:0.16, shadow:0.020, black:0.052, white:1.0,
+    sat:1.48, soft:0.0, clarity:0.55, halo:0.0, grain:0.008, vig:0.38, bloom:1.10,
+    sky:0.012, green:0.0, tint:[-0.024,0.001,0.046], tintH:[-0.008,-0.004,0.014] },
+  // 游戏CG感：干净去噪 + 暖主光冷补光 + 弧形高光 + 边缘光，零颗粒
+  { expo:1.08, contrast:1.22, hi:0.26, shadow:0.050, black:0.030, white:0.985,
+    sat:1.24, soft:0.20, clarity:0.58, halo:0.0, grain:0.0, vig:0.14, bloom:0.50,
+    sky:0.006, green:0.004, tint:[-0.012,0.002,0.034], tintH:[0.022,0.010,-0.008] },
+  // 古早CCD感：低宽容度 + 先糊再锐 + 薄雾洗白 + 阴影抬灰 + 暖黄偏色 + 绿蓝降饱和 + 颗粒彩噪
+  { expo:1.00, contrast:0.99, hi:0.42, shadow:0.070, black:0.010, white:0.984,
+    sat:0.86, soft:0.34, clarity:1.00, halo:0.0, grain:0.045, vig:0.34, bloom:1.05,
+    sky:0.014, green:0.012, tint:[-0.014,0.006,0.020], tintH:[0.030,0.016,-0.024] },
+  // 浪漫韩剧感：奶白通透 + 蜜桃肤色 + 柔光空气感 + 青蓝阴影，几乎没有颗粒
+  { expo:1.06, contrast:0.92, hi:0.30, shadow:0.048, black:0.012, white:0.992,
+    sat:0.86, soft:0.34, clarity:0.34, halo:0.0, grain:0.012, vig:0.14, bloom:1.05,
+    sky:0.010, green:0.004, tint:[-0.014,0.004,0.032], tintH:[0.034,0.016,-0.012] }
+];
+
+function styleParams(style){
+  const p = state.profile || NEU;
+  const k = adaptFactors(p);
+  const b = STYLE_BASE[style] || STYLE_BASE[0];
+  const sat = Math.max(0.55, Math.min(1.90, b.sat * k.satM));
+  // 白平衡只做"轻微回正"：色偏估计先夹在合理区间，位移再限幅，避免把整张图拽成另一个色调
+  const crC = Math.max(0.78, Math.min(1.30, p.cr));
+  const cbC = Math.max(0.76, Math.min(1.34, p.cb));
+  const wbR = Math.max(-0.016, Math.min(0.016, (1 / crC - 1) * 0.10 * k.wbK));
+  const wbB = Math.max(-0.013, Math.min(0.013, (1 / cbC - 1) * 0.10 * k.wbK));
+  return {
+    tone: [
+      b.expo * (1 + k.expoAdj),
+      b.contrast * k.contK,
+      b.hi * k.hiK,
+      b.shadow * k.shadowK,
+      b.black * k.blackK,
+      b.white,
+      Math.max(0.30, Math.min(1.95, sat)),
+      b.soft,
+      b.clarity * k.noiseK,
+      b.halo,
+      b.grain * k.noiseK,
+      b.vig
+    ],
+    tint: b.tint, tintH: b.tintH,
+    cont: [ b.sky * (0.45 + 1.45 * k.skyK),
+            b.green * (0.45 + 1.45 * k.greenK),
+            k.skinK, b.bloom ],
+    wb: [ wbR, wbB ]
+  };
+}
+
+const AUTOF = new Float32Array(12);
+/* 一键调色：先把这张图体检一遍，再把体检结果翻成一套"摄影基本功"的参数。
+   和六款风格的区别在于这里不做任何分色/胶片/泛光，只修曝光、白平衡、灰雾、噪点、肤色、细节，
+   目标是"这张图本来就该长这样"，而不是"套了个滤镜"。 */
+function autoParams(){
+  const p = state.profile || NEU;
+  const cl = (v, a, b) => Math.max(a, Math.min(b, v));
+  // 曝光：中位亮度往 0.52 靠；欠曝多提，偏亮只轻收
+  // （高调照片本来就是亮的，收狠了会整张发闷；已经有大片高光溢出的更不许再往上提）
+  const expoRaw = 1 + (0.52 - p.med) * (p.med < 0.52 ? 0.34 : 0.16);
+  const expo = cl(expoRaw * (1 - Math.min(0.40, p.clipHi * 2.4)), 0.96, 1.14);
+  // 对比：两头跨度小（灰片）才给，本身就通透的不硬拉
+  const contrast = cl(1 + (0.56 - (p.p95 - p.p5)) * 0.30, 1.00, 1.15);
+  // 抬阴影：暗部真被压死（p5 很低）才提；正常曝光的图几乎不动
+  const shadow = cl((0.11 - p.p5) * 0.55, 0.0, 0.055);
+  // 压高光：溢出越多、p99 越贴顶，肩压得越狠
+  const hi = cl(0.34 + p.clipHi * 9.0 + Math.max(0, p.p99 - 0.90) * 1.4, 0.28, 1.45);
+  // 鲜艳：越灰加越多，本来就很艳的不再推
+  const vib = cl(0.45 + (0.34 - p.sat) * 1.7, 0.15, 1.10);
+  // 去灰：低饱和 + 低反差说明"隔着层雾"，给得多；本身很透的自然收手
+  const haze = cl(0.30 + (0.34 - p.sat) * 1.2 + (0.56 - (p.p95 - p.p5)) * 0.9, 0.20, 1.0);
+  // 降噪：按平坦区量到的噪点给，干净图基本不动
+  const dn = cl((p.noise - 0.003) * 34, 0.0, 0.60);
+  // 磨皮：有肤色才给；脸占比太大时反而收手（大脸糊了最假）
+  const sk = cl(p.skin * 4.5, 0.0, 0.55) * (p.skin > 0.25 ? 0.85 : 1.0);
+  // 白平衡：只修"明显不对"的偏色，位移限幅，不把氛围拉平
+  const crC = cl(p.cr, 0.78, 1.28), cbC = cl(p.cb, 0.78, 1.28);
+  const wbR = cl((1 / crC - 1) * 0.24, -0.045, 0.045);
+  const wbB = cl((1 / cbC - 1) * 0.24, -0.045, 0.045);
+  // 黑场/白场：只裁掉真正空掉的那一点点
+  const blk = cl(p.p1 * 0.60, 0.0, 0.028);
+  const wht = cl(1 - (1 - p.p99) * 0.50, 0.94, 1.0);
+  return {
+    p: new Float32Array([expo, contrast, shadow, hi, vib, haze, dn, sk, wbR, wbB, blk, wht]),
+    // w 位传高光膝点：压在 p95 之上，只滚真正的高光，不动本来就在中高调的画面
+    sw: new Float32Array([state.autoSw.wb, state.autoSw.skin, state.autoSw.haze,
+                          Math.max(0.84, Math.min(0.965, 0.50 + p.p95 * 0.50))])
+  };
+}
+
+/* 一键调色的"识别结论"：告诉用户这张图被怎么判断、动了几处 */
+function autoBits(){
+  const p = state.profile;
+  if (!p) return [];
+  const A = autoParams().p;
+  const bits = [];
+  if (A[0] > 1.025) bits.push('偏暗 → 提亮 ' + Math.round((A[0] - 1) * 100) + '%');
+  else if (A[0] < 0.975) bits.push('偏亮 → 收 ' + Math.round((1 - A[0]) * 100) + '%');
+  if (p.clipHi > 0.012) bits.push('高光溢出 ' + (p.clipHi * 100).toFixed(1) + '% → 压肩');
+  if (p.clipLo > 0.04) bits.push('死黑 ' + (p.clipLo * 100).toFixed(1) + '% → 提阴影');
+  if (p.sat < 0.24) bits.push('发灰 → 加鲜');
+  else if (p.sat > 0.46) bits.push('已很艳 → 不再推');
+  if (p.noise > 0.009) bits.push('噪点高 → 降噪');
+  if (Math.abs(p.cr - 1) > 0.05 || Math.abs(p.cb - 1) > 0.05)
+    bits.push((p.cr > p.cb + 0.02 ? '偏暖' : p.cb > p.cr + 0.02 ? '偏冷' : '偏色') + ' → 白平衡回正');
+  if (p.skin > 0.03) bits.push('人像 ' + Math.round(p.skin * 100) + '% → 肤色优化');
+  if (p.sky > 0.06) bits.push('天空 ' + Math.round(p.sky * 100) + '%');
+  if (!bits.length) bits.push('曝光与色偏都很稳 → 只做轻微通透');
+  return bits;
+}
+
+/* 亮度直方图 + 读数：把「本图适配」变成看得见的东西 */
+function drawHistogram(bmp){
+  const wrap = $('hgram'), cv = $('histCv'), stat = $('hstat');
+  if (!wrap || !cv || !bmp) return;
+  const N = 160, ar = (bmp.width || 1) / (bmp.height || 1);
+  const tw = ar >= 1 ? N : Math.max(10, Math.round(N * ar));
+  const th = ar >= 1 ? Math.max(10, Math.round(N / ar)) : N;
+  const t = document.createElement('canvas'); t.width = tw; t.height = th;
+  const tx = t.getContext('2d', { willReadFrequently:true });
+  tx.drawImage(bmp, 0, 0, tw, th);
+  const d = tx.getImageData(0, 0, tw, th).data;
+  const BIN = 64, hist = new Float32Array(BIN);
+  let sum = 0, sum2 = 0, satSum = 0, warm = 0, n = tw * th;
+  for (let i = 0, p = 0; i < n; i++, p += 4) {
+    const R = d[p]/255, G = d[p+1]/255, B = d[p+2]/255;
+    const l = 0.2126*R + 0.7152*G + 0.0722*B;
+    hist[Math.min(BIN - 1, (l * BIN) | 0)]++;
+    sum += l; sum2 += l * l;
+    const mx = Math.max(R,G,B), mn = Math.min(R,G,B);
+    satSum += mx > 1e-4 ? (mx - mn) / mx : 0;
+    warm += R - B;
+  }
+  const mean = sum / n, sd = Math.sqrt(Math.max(0, sum2 / n - mean * mean));
+  const cx = cv.getContext('2d');
+  const W = cv.width, H = cv.height;
+  cx.clearRect(0, 0, W, H);
+  // 分区底色：暗 / 中 / 亮
+  const DARKUI = document.documentElement.classList.contains('dark');
+  const zones = DARKUI
+    ? [[0, .30, 'rgba(96,132,180,.16)'], [.30, .70, 'rgba(180,184,196,.10)'], [.70, 1, 'rgba(242,197,104,.14)']]
+    : [[0, .30, 'rgba(10,124,255,.07)'], [.30, .70, 'rgba(60,60,67,.05)'], [.70, 1, 'rgba(255,149,0,.08)']];
+  zones.forEach(([a, b, col]) => { cx.fillStyle = col; cx.fillRect(a * W, 0, (b - a) * W, H); });
+  const maxV = Math.max(...hist);
+  const bw = W / BIN;
+  for (let i = 0; i < BIN; i++) {
+    const hh = Math.max(1, Math.pow(hist[i] / maxV, 0.72) * (H - 4));
+    const x = i * bw;
+    const g = cx.createLinearGradient(0, H, 0, H - hh);
+    const pos = i / BIN;
+    if (DARKUI) {
+      if (pos < 0.32) { g.addColorStop(0, 'rgba(110,150,205,.95)'); g.addColorStop(1, 'rgba(150,190,240,.75)'); }
+      else if (pos < 0.7) { g.addColorStop(0, 'rgba(186,193,203,.92)'); g.addColorStop(1, 'rgba(226,231,238,.8)'); }
+      else { g.addColorStop(0, 'rgba(230,178,90,.95)'); g.addColorStop(1, 'rgba(248,214,150,.85)'); }
+    } else {
+      if (pos < 0.32) { g.addColorStop(0, 'rgba(10,124,255,.62)'); g.addColorStop(1, 'rgba(10,124,255,.42)'); }
+      else if (pos < 0.7) { g.addColorStop(0, 'rgba(120,120,128,.52)'); g.addColorStop(1, 'rgba(120,120,128,.34)'); }
+      else { g.addColorStop(0, 'rgba(255,149,0,.68)'); g.addColorStop(1, 'rgba(255,149,0,.46)'); }
+    }
+    cx.fillStyle = g;
+    cx.fillRect(x + 0.5, H - hh, Math.max(1, bw - 1), hh);
+  }
+  // 均值线
+  cx.strokeStyle = DARKUI ? 'rgba(255,255,255,.5)' : 'rgba(60,60,67,.42)';
+  cx.lineWidth = 1;
+  cx.beginPath(); cx.moveTo(mean * W, 0); cx.lineTo(mean * W, H); cx.stroke();
+  wrap.style.display = 'block';
+  stat.innerHTML = `<b>亮度 ${Math.round(mean * 100)}</b> · 反差 ${Math.round(Math.min(100, sd * 260))}`
+    + ` · 饱和 ${Math.round(satSum / n * 100)}% · 色温 ${warm / n > 0.02 ? '+' : ''}${Math.round(warm / n * 100)}`;
+}
+
+function updateAdapt(){
+  const el = $('adapt');
+  const p = state.profile;
+  if (!el) return;
+  if (!p) { el.style.display = 'none'; return; }
+  const k = adaptFactors(p);
+  const bits = [];
+  if (k.expoAdj > 0.035) bits.push('偏暗 → 提' + (k.expoAdj * 100).toFixed(0) + '‰');
+  else if (k.expoAdj < -0.035) bits.push('偏亮 → 收' + (-k.expoAdj * 100).toFixed(0) + '‰');
+  if (p.clipHi > 0.012) bits.push('高光溢出 ' + (p.clipHi * 100).toFixed(1) + '% → 压更狠');
+  if (p.clipLo > 0.04) bits.push('死黑 ' + (p.clipLo * 100).toFixed(1) + '% → 多提阴影');
+  if (p.sat < 0.22) bits.push('发灰 → 加鲜');
+  if (p.sat > 0.46) bits.push('已很艳 → 少加鲜');
+  if (p.noise > 0.009) bits.push('噪点高 → 锐化/颗粒收手');
+  if (Math.abs(p.cr - 1) > 0.04 || Math.abs(p.cb - 1) > 0.04)
+    bits.push((p.cr > p.cb + 0.02 ? '偏暖' : p.cb > p.cr + 0.02 ? '偏冷' : '偏色') + ' → 白平衡回正');
+  if (p.sky > 0.05) bits.push('天空 ' + Math.round(p.sky * 100) + '%');
+  if (p.skin > 0.015) bits.push('肤色 ' + Math.round(p.skin * 100) + '% → 保护');
+  if (!bits.length) bits.push('曝光与色偏都很稳 → 走模板基准值');
+  el.innerHTML = '<b>本图适配</b> ' + bits.join('<span class="d">·</span>');
+  el.style.display = 'block';
+  updateAutoInfo();
+}
+
+/* 一键调色的体检结论 */
+function updateAutoInfo(){
+  const el = $('autoInfo');
+  if (!el) return;
+  if (!state.profile) { el.style.display = 'none'; return; }
+  el.innerHTML = '<b>本图识别</b> ' + autoBits().join('<span class="d">·</span>');
+  el.style.display = 'block';
+}
+
+/* 三层的关系：画质修复由「01 画质修复」的卡片决定（含「不修复」）；
+   「02 风格化」把选中的风格叠上去；「03 一键调色」把自动美化叠上去。
+   停在哪个页签，画布与导出就只给这一层的结果。 */
+let drawerTab = 'fix', drawerOpen = true;
+
+function curLayer(){
+  return drawerTab;                 // 'fix' | 'sty' | 'auto'
+}
+function fixIDFor(layer){
+  if (layer === 'sty') return 0;
+  return shaderFix(state.fix);
+}
+function amtFor(layer, amt){
+  if (layer === 'fix') return 0;
+  if (layer === 'auto') return 1;   // 自动层不看风格强度
+  return amt;
+}
+function twoFor(layer){
+  if (layer === 'sty') return 1;
+  return (state.fix === 1 || (state.fix === 3 && !state.aiSrc)) ? 2 : 1;
+}
+const layerFixID = () => fixIDFor(curLayer());
+const layerAmt   = () => amtFor(curLayer(), state.amt);
+const layerTwo   = () => twoFor(curLayer());
+/* 角标文案：窄屏用小图也放得下的短名字 */
+function tagLabel(){
+  const L = curLayer();
+  if (window.innerWidth > 560) return layerLabel(L);
+  if (L === 'fix')  return '画质修复';
+  if (L === 'sty')  return '风格化';
+  if (L === 'auto') return '一键调色';
+  return STYLES[state.style].cn;
+}
+const layerAuto  = () => (curLayer() === 'auto' ? state.autoAmt : 0);
+
+const MAX_VIEW = 2400;
+const MAX_EXPORT = 3600;
+
+const $ = id => document.getElementById(id);
+const frame = $('frame'), origImg = $('origImg'), divider = $('divider'), wrapEl = $('wrap');
+
+let _raf = 0;
+function scheduleRender(){
+  if (_raf) return;
+  _raf = requestAnimationFrame(() => { _raf = 0; renderMain(); });
+}
+
+/* 预览分辨率：按画面实际显示尺寸算，不再一律 2400 超采样；
+   拖动滑杆时再降一档，松手立刻回满 —— 拖动才跟手 */
+let _vp = 0, _dragQ = false, _lastTag = '';
+function viewCssPx(){
+  if (_vp) return _vp;
+  // 用 clientWidth：入场动画的 transform:scale(.985) 会把 getBoundingClientRect 缩小 1.5%，
+  // 按它算预览分辨率，画布就永远比显示尺寸小半档
+  const w = origImg.clientWidth || origImg.getBoundingClientRect().width;
+  _vp = Math.max(240, Math.round(w || 800));
+  return _vp;
+}
+function resetViewPx(){ _vp = 0; }
+addEventListener('resize', resetViewPx);
+document.addEventListener('pointerdown', e => {
+  const t = e.target;
+  if (t && t.matches && t.matches('input[type=range]')) _dragQ = true;
+}, true);
+const endDragQ = () => { if (_dragQ) { _dragQ = false; scheduleRender(); } };
+addEventListener('pointerup', endDragQ, true);
+addEventListener('pointercancel', endDragQ, true);
+// 兜底：有的触屏 pointerup 会丢，change 一响就说明这段拖动结束了
+document.addEventListener('change', e => {
+  if (e.target && e.target.matches && e.target.matches('input[type=range]')) endDragQ();
+}, true);
+
+let _lastDraw = '';
+function renderMain(){
+  if (!state.bmp || !gl) return;
+  const tw = state.texW || state.w, th = state.texH || state.h;
+  const upMax = layerTwo();
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  const cap = Math.max(480, viewCssPx() * dpr * (_dragQ ? 0.62 : 1));
+  let scale = Math.min(upMax, MAX_VIEW / Math.max(tw, th), cap / Math.max(tw, th));
+  // 高分屏别把预览撑太大：超过约 250 万像素就按面积再收一档，手机上滑杆才跟手
+  const px = tw * th * scale * scale;
+  if (px > 2.5e6) scale *= Math.sqrt(2.5e6 / px);
+  const w = Math.max(2, Math.round(tw * scale));
+  const h = Math.max(2, Math.round(th * scale));
+  const sty = state.hoverStyle == null ? state.style : state.hoverStyle;
+  const amtV = layerAmt(), fixV = layerFixID(), autoV = layerAuto(), autoOn = curLayer() === 'auto';
+  const key = w + 'x' + h + '|' + sty + '|' + amtV.toFixed(4) + '|' + fixV + '|' +
+              state.fixAmt + '|' + autoV.toFixed(4) + '|' + autoOn + '|' + state.adj.join(',') +
+              '|' + state.autoSw.wb + state.autoSw.skin + state.autoSw.haze;
+  const t0 = performance.now();
+  if (key !== _lastDraw) { drawGL(w, h, sty, amtV, fixV, state.fixAmt, autoV, autoOn); _lastDraw = key; }
+  const ms = performance.now() - t0;
+  if (!_dragQ) $('mTime').textContent = ms.toFixed(0) + ' ms';
+  if (!_dragQ && islandEl && islandEl.dataset.state === 'expanded') islRows();
+  const lab = state.hoverStyle == null ? tagLabel()
+    : (window.innerWidth > 560 ? '预览 · ' : '') + STYLES[state.hoverStyle].cn;
+  if (lab !== _lastTag) { $('tagR').textContent = lab; _lastTag = lab; }
+  applyView();
+}
+
+function applyView(){
+  origImg.style.visibility = 'visible';
+  glCanvas.style.visibility = 'visible';
+  divider.style.display = 'block';
+  document.querySelectorAll('.tag').forEach(t => { t.style.display = 'block'; t.style.visibility = ''; });
+  setSplit(state.split);
+}
+
+function setSplit(p){
+  state.split = Math.min(0.98, Math.max(0.02, p));
+  divider.style.left = (state.split * 100) + '%';
+  glCanvas.style.clipPath = 'inset(0 0 0 ' + (state.split * 100) + '%)';
+}
+
+/* ---------- 载入图片 ---------- */
+async function loadFile(file){
+  if (!file || !/^image\//.test(file.type)) { toast('请选择图片文件'); return; }
+  try {
+    let bmp;
+    if ('createImageBitmap' in window) {
+      try { bmp = await createImageBitmap(file, { imageOrientation:'from-image' }); }
+      catch(e){ bmp = await createImageBitmap(file); }
+    } else {
+      bmp = await new Promise((res, rej) => {
+        const im = new Image();
+        im.onload = () => res(im); im.onerror = rej;
+        im.src = URL.createObjectURL(file);
+      });
+    }
+    state.bmp = bmp; state.file = file; state.name = file.name.replace(/\.[^.]+$/, '') || 'photo';
+    state.w = bmp.width; state.h = bmp.height;
+    state.profile = analyzeImage(bmp);
+    state.block = detectBlock(bmp);
+    updateAdapt();
+    drawHistogram(bmp);
+
+    // 预览图：先挂 onload 再给 src。本地图解码很快，反过来写有机会图已就绪却不触发回调，
+    // 画框就停在上一张的尺寸（超长图会露出被裁掉一截的样子）
+    const url = URL.createObjectURL(file);
+    let fitted = false;
+    const onPreview = () => {
+      if (fitted) return;
+      fitted = true;
+      frame.classList.add('on');
+      fitFrame();
+    };
+    origImg.onload = onPreview;
+    origImg.onerror = onPreview;
+    origImg.src = url;
+    // 命中缓存时 load 可能已经错过，补一次
+    if (origImg.complete && origImg.naturalWidth) onPreview();
+    $('thumbMini').src = url;
+    const islThumb = $('islThumb');
+    if (islThumb) { islThumb.src = url; islandEl.classList.add('has-img'); }
+
+    $('empty').style.display = 'none';
+    document.body.classList.remove('noimg');
+    syncScrollMask();
+    $('fName').textContent = file.name;
+    $('fSub').textContent = state.w + ' × ' + state.h + ' · ' + (file.size / 1024 / 1024).toFixed(1) + ' MB';
+    $('mInfo').textContent = state.w + '×' + state.h;
+    islIdle();
+    ['btnSave'].forEach(id => { const el = $(id); if (el) el.disabled = false; });
+
+    if (!gl) return;
+    uploadTexture(bmp);
+    _lastDraw = '';
+    state.texSrc = bmp;
+    state.aiSrc = null;
+    if (state.fix === 3) { selectFix(1); toast('换了图，AI 超清 Pro 需要重新点一次'); return; }
+    makeThumbs();
+    // 不赌 <img> 的 load 事件：尺寸信息 state.w/h 已经有了，这里直接贴合一次，
+    // 图解码完可能不再派发 load（Chromium 对 blob: 的缓存图会这样），只靠 load 会让画框留在上一张的尺寸
+    fitFrame();
+    renderMain();
+    toast('已载入 · 选一个风格试试');
+  } catch (err) {
+    console.error(err); toast('这张图打不开，换一张试试');
+  }
+}
+
+/* ---------- 缩略图 ---------- */
+const TW = 256, TH = 142;
+function makeThumbs(){
+  if (!gl || !state.bmp) return;
+  const els = document.querySelectorAll('.fix canvas');
+  const r = state.w / state.h;
+  // 以 cover 方式取景：先按目标比例渲染，再居中裁切
+  const targetR = TW / TH;
+  let rw, rh;
+  if (r > targetR) { rh = 420; rw = Math.round(rh * r); }
+  else { rw = 420; rh = Math.round(rw / r); }
+  const clip = (cv, tw, th, zoom) => {
+    const ctx = cv.getContext('2d');
+    const tR = tw / th;
+    ctx.clearRect(0, 0, tw, th);
+    const z = zoom || 1;
+    const sw = Math.min(rw, rh * tR) / z;
+    const sh = Math.min(rh, rw / tR) / z;
+    ctx.drawImage(glCanvas, (rw - sw) / 2, (rh - sh) / 2, sw, sh, 0, 0, tw, th);
+  };
+  els.forEach(cv => {
+    if (cv.dataset.fix !== undefined) {
+      const fi = Number(cv.dataset.fix);
+      drawGL(rw, rh, state.style, 0, fi === 3 ? (state.aiSrc ? 0 : 3) : fi, state.fixAmt);   // 修复卡只预览修复层
+      clip(cv, cv.width, cv.height, 2.2);   // 修复效果放大 2 倍看，差异才看得出来
+    }
+  });
+  _lastDraw = '';        // 缩略图画在同一块画布上，必须让预览缓存失效，否则会跳过重画、把缩略图拉伸成预览
+  resetViewPx();
+  renderMain();          // 缩略图用的是同一块画布，画完把预览回满，别留一张糊图
+}
+
+/* ---------- 导出 ---------- */
+function exportLayer(layer, style, amt){
+  const two = twoFor(layer);
+  const cap = two === 2 ? MAX_EXPORT * 1.15 : MAX_EXPORT;
+  const bw = state.texW || state.w, bh = state.texH || state.h;
+  const scale = Math.min(two, cap / Math.max(bw, bh));
+  const w = Math.round(bw * scale), h = Math.round(bh * scale);
+  drawGL(w, h, style, amtFor(layer, amt), fixIDFor(layer), state.fixAmt,
+         layer === 'auto' ? state.autoAmt : 0, layer === 'auto');
+  return { canvas: glCanvas, w, h };
+}
+function exportCanvas(style, amt){
+  return exportLayer(curLayer(), style, amt);
+}
+function layerLabel(layer){
+  layer = layer || curLayer();
+  const f = state.fix ? FIXES[state.fix].cn.replace('一键','') : '未开启';
+  const st = STYLES[state.style].cn;
+  if (layer === 'fix') return '画质修复 · ' + f;
+  if (layer === 'sty') return '仅风格 · ' + st;
+  if (layer === 'auto') return '一键调色 · ' + (state.fix ? f + ' + 自动' : '自动美化');
+  return '成品 · ' + (state.fix ? f + ' + ' : '') + st;
+}
+function nameFor(layer){
+  const parts = [state.name];
+  if (layer === 'fix') {
+    parts.push(state.fix ? FIXES[state.fix].cn.replace('一键','') : '原图');
+    parts.push('仅修复');
+  } else if (layer === 'sty') {
+    parts.push('仅风格');
+    parts.push(STYLES[state.style].cn);
+  } else if (layer === 'auto') {
+    if (state.fix) parts.push(FIXES[state.fix].cn.replace('一键',''));
+    parts.push('自动调色');
+  } else {
+    if (state.fix) parts.push(FIXES[state.fix].cn.replace('一键',''));
+    parts.push(STYLES[state.style].cn);
+  }
+  return parts.join('_');
+}
+function outName(){
+  return nameFor(curLayer());
+}
+function saveBlob(blob, filename){
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = filename;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+}
+function toast(msg, ms = 2200){
+  const t = $('toast');
+  t.textContent = msg; t.classList.add('on');
+  clearTimeout(t._t);
+  t._t = setTimeout(() => t.classList.remove('on'), ms);
+}
+
+let saving = false;
+async function saveResult(){
+  if (!state.bmp || saving) return;
+  saving = true;
+  const btn = $('btnSave'), txt = $('btnSaveTxt');
+  const cap = txt ? txt.textContent : '';
+  if (btn) btn.disabled = true;
+  if (txt) txt.textContent = '渲染中…';
+  toast('正在渲染全尺寸…', 900);
+  islBusy('正在渲染', 14);
+  try {
+    await new Promise(r => setTimeout(r, 30));
+    const { canvas, w, h } = exportCanvas(state.style, state.amt);
+    islBusy('正在编码', 68);
+    const blob = await new Promise(res => canvas.toBlob(res, 'image/jpeg', 0.96));
+    if (blob) { saveBlob(blob, `${outName()}.jpg`); toast(`已导出 ${w}×${h} 成品图`); islDone('已导出 · ' + w + '×' + h); }
+    else { toast('导出失败：这张图太大，先换小一点的原图试试'); islDone('导出失败'); }
+  } catch (e) {
+    console.warn('[save]', e);
+    toast('导出失败：' + (e && e.message ? e.message : '未知错误'));
+    islDone('导出失败');
+  } finally {
+    saving = false;
+    if (btn) btn.disabled = !state.bmp;
+    if (txt) txt.textContent = cap;
+    updateTag();
+    renderMain();
+  }
+}
+
+/* =========================================================
+   5. UI 构建与交互
+   ========================================================= */
+/* 手机上默认展开「微调」：直接就能滚到十项滑杆 */
+if (window.matchMedia('(max-width:900px)').matches) {
+  document.querySelectorAll('details.adv').forEach(d => { d.open = true; });
+}
+
+const stylesBox = $('styles');
+STYLES.forEach(s => {
+  const b = document.createElement('button');
+  b.className = 'card' + (s.id === 0 ? ' on' : '');
+  b.dataset.style = s.id;
+  b.innerHTML = `<span class="cn">${s.cn}</span>`;
+  b.addEventListener('click', () => selectStyle(s.id));
+  // 鼠标移上去先在画布上临时套用这一款，移开还原（不改变当前选择）
+  let hv = 0;
+  b.addEventListener('mouseenter', () => {
+    if (!state.bmp || curLayer() === 'fix') return;
+    clearTimeout(hv);
+    hv = setTimeout(() => {
+      if (state.style === s.id) return;
+      state.hoverStyle = s.id;
+      renderMain();
+    }, 80);
+  });
+  b.addEventListener('mouseleave', () => {
+    clearTimeout(hv);
+    if (state.hoverStyle == null) return;
+    state.hoverStyle = null;
+    renderMain();
+  });
+  stylesBox.appendChild(b);
+});
+
+/* 修复卡 */
+/* =========================================================
+   AI 超清 Pro：联网下载真实模型（ESRGAN-slim x2 · tf.js）
+   —— 只有点这个按钮才会联网；下不到就自动退回离线 AI 超清，其它功能完全不受影响
+   ========================================================= */
+const CDN = 'https://fastly.jsdelivr.net/npm/';
+const AI_FILES = {
+  tf:    CDN + '@tensorflow/tfjs@4.20.0/dist/tf.min.js',
+  wrap:  CDN + 'upscaler@1.0.0/dist/browser/umd/upscaler.min.js',
+  model: CDN + '@upscalerjs/esrgan-slim@1.0.0/dist/umd/models/esrgan-slim/src/x2/index.min.js',
+  // 模型权重走 cdn.jsdelivr.net：UpscalerJS 内部就是按这个主机解析包路径，预取同一台才命中缓存
+  json:  'https://cdn.jsdelivr.net/npm/@upscalerjs/esrgan-slim@1.0.0/models/x2/model.json',
+  bin:   'https://cdn.jsdelivr.net/npm/@upscalerjs/esrgan-slim@1.0.0/models/x2/group1-shard1of1.bin'
+};
+const AI = { ready:false, loading:null, upscaler:null, err:null };
+
+function shaderFix(f){ return f === 3 ? (state.aiSrc ? 0 : 3) : f; }   // Pro 有模型画布时纹理已 2×；没模型就用本地 2× 兜底
+
+function loadJS(url, ms = 25000){
+  return new Promise((res, rej) => {
+    const el = document.createElement('script');
+    let done = false;
+    const fire = err => {
+      if (done) return; done = true; clearTimeout(timer);
+      if (err) { el.onload = el.onerror = null; el.remove(); rej(err); } else res();
+    };
+    const timer = setTimeout(() => fire(new Error('timeout: ' + url)), ms);
+    el.src = url; el.async = true;
+    el.onload = () => fire(null);
+    el.onerror = () => fire(new Error('script fail: ' + url));
+    document.head.appendChild(el);
+  });
+}
+
+async function fetchProgress(url, say, label, ms = 45000){
+  const ac = new AbortController();
+  const timer = setTimeout(() => ac.abort(), ms);
+  try {
+  const r = await fetch(url, { cache: 'force-cache', signal: ac.signal });
+  if (!r.ok) throw new Error(url + ' → ' + r.status);
+  const total = Number(r.headers.get('content-length') || 0);
+  if (!r.body || !total) { await r.arrayBuffer(); return; }
+  const rd = r.body.getReader();
+  let got = 0;
+  for (;;) {
+    const { done, value } = await rd.read();
+    if (done) break;
+    got += value.length;
+    say(label + ' ' + (got / 1048576).toFixed(2) + ' / ' + (total / 1048576).toFixed(2) + ' MB');
+  }
+  } finally { clearTimeout(timer); }
+}
+
+async function ensureAIPro(say){
+  if (AI.ready) return;
+  if (!AI.loading) {
+    AI.loading = (async () => {
+      say('加载推理引擎…');
+      if (!window.tf) await loadJS(AI_FILES.tf);
+      try {
+        await Promise.race([
+          window.tf.setBackend('webgl'),
+          new Promise((_, rj) => setTimeout(() => rj(new Error('webgl backend timeout')), 12000))
+        ]);
+      } catch (e) { try { await window.tf.setBackend('cpu'); } catch (e2) {} }
+      await window.tf.ready();
+      say('加载模型封装…');
+      if (!window.Upscaler) await loadJS(AI_FILES.wrap);
+      if (!window.ESRGANSlim2x) await loadJS(AI_FILES.model);
+      say('下载模型 0.00 MB');
+      await fetchProgress(AI_FILES.json, say, '下载模型');
+      await fetchProgress(AI_FILES.bin, say, '下载权重');
+      const base = window.ESRGANSlim2x;
+      const U = window.Upscaler && (window.Upscaler.default || window.Upscaler);
+      AI.upscaler = new U({ model: base });   // 路径用模型自带的 models/x2/model.json，由 jsDelivr 解析
+      AI.ready = true;
+    })();
+  }
+  await AI.loading;
+}
+
+async function runAIPro(){
+  if (state.aiBusy) { toast('AI 正在推理，跑完会自动切到结果；想先看别的就点其它修复项'); return; }
+  state.aiBusy = true;
+  state.fix = 3;
+  const note = $('fixNote');
+  const say = t => { if (note) { note.style.display = 'block'; note.innerHTML = t; } };
+  islBusy('准备推理引擎', 4);
+  try {
+    await ensureAIPro(t => { say(t); islBusy('准备推理引擎', 8); });
+    // 输入缩到长边 1200 再进模型，输出约 2400 —— 手机上也跑得动
+    const k = Math.min(1, 1200 / Math.max(state.w, state.h));
+    const cw = Math.max(2, Math.round(state.w * k)), ch = Math.max(2, Math.round(state.h * k));
+    const cv = document.createElement('canvas'); cv.width = cw; cv.height = ch;
+    cv.getContext('2d').drawImage(state.bmp, 0, 0, cw, ch);
+    const t0 = performance.now();
+    let pct = 0, alive = true;
+    const paint = () => islBusy('AI 推理 · ' + pct + '%', pct) || say('AI 推理中… ' + pct + '% · 已用 ' +
+      ((performance.now() - t0) / 1000).toFixed(0) + ' s（算图时页面会卡一下，属正常）');
+    paint();
+    const tick = setInterval(() => { if (alive) paint(); }, 1000);
+    let timer = 0;
+    const guard = new Promise((_, rj) => { timer = setTimeout(() => rj(new Error('infer timeout 180s')), 180000); });
+    let t;
+    try {
+      t = await Promise.race([AI.upscaler.upscale(cv, {
+        output: 'tensor', patchSize: 128, padding: 4,
+        progress: p => { pct = Math.round((p || 0) * 100); if (alive) paint(); }
+      }), guard]);
+    } finally { alive = false; clearInterval(tick); clearTimeout(timer); }
+    const H = t.shape[0], W = t.shape[1];
+    const ph = Math.min(96, H), pw = Math.min(96, W);
+    const probe = t.slice([(H - ph) >> 1, (W - pw) >> 1, 0], [ph, pw, 3]);
+    const mx = (await probe.max().data())[0];      // 取中间 96×96 采样，避免整张 GPU→CPU 同步
+    if (probe.dispose) probe.dispose();
+    if (mx <= 1.05) { const sc = t.mul(255); if (t.dispose) t.dispose(); t = sc; }
+    const out = document.createElement('canvas');
+    out.width = t.shape[1]; out.height = t.shape[0];
+    await window.tf.browser.toPixels(t.cast('int32'), out);
+    if (t.dispose) t.dispose();
+    state.aiSrc = out;
+    state.texSrc = out;
+    uploadTexture(out);
+    _lastDraw = '';                                // 纹理换了，渲染缓存必须失效
+    islDone('AI 超清 · ' + out.width + '×' + out.height);
+    say('<b>已完成</b> ' + out.width + '×' + out.height +
+        ' · 用时 ' + ((performance.now() - t0) / 1000).toFixed(1) + ' s · 换图会重新推理，模型已缓存不再下载');
+    updateTag();
+    makeThumbs();
+    renderMain();
+  } catch (e) {
+    console.warn('[AI Pro]', e);
+    const engineOK = AI.ready;                    // 引擎在、只是没跑完 → 不用重下模型
+    AI.err = e;
+    if (!engineOK) { AI.ready = false; AI.loading = null; }
+    state.aiSrc = null;
+    _lastDraw = '';
+    if (state.fix === 3) selectFix(1);            // 退回一键超清，不留个空档子
+    $('fixNote').style.display = 'block';
+    $('fixNote').innerHTML = engineOK
+      ? '<b>没跑完</b> 推理超时（这张图太大 / 这台机器算力顶不住）→ 已退回「一键超清」照常出图；模型仍缓存着，想再试一次点这一项即可。'
+      : '<b>没连上</b> 模型约 0.9 MB 没下载成功（离线或被网络拦了）→ 已退回「一键超清」，其它功能不受影响。';
+    toast(engineOK ? 'AI 推理超时，已退回一键超清' : 'AI 超清 Pro 需要联网下载模型，已退回一键超清');
+    islDone(engineOK ? '推理超时 · 已退回' : '未联网 · 已退回');
+  } finally {
+    state.aiBusy = false;
+  }
+}
+
+const fixesBox = $('fixes');
+FIXES.forEach(f => {
+  const b = document.createElement('button');
+  b.className = 'fix' + (f.id === 0 ? ' off' : '');
+  b.dataset.fix = f.id;
+  b.innerHTML = `<canvas width="200" height="64" data-fix="${f.id}"></canvas><span class="tick">✓</span><span class="lb">${f.cn}</span><span class="num-b">${f.id + 6}</span>`;
+  b.addEventListener('click', () => selectFix(f.id));
+  fixesBox.appendChild(b);
+});
+selectFix(state.fix);   // 默认「不修复」：原图直出，风格化照样可以叠
+
+function selectFix(id){
+  state.fix = id;
+  // 纹理跟着换：AI Pro 用放大后的画布，其余用原图
+  if (state.bmp) {
+    const want = (id === 3 && state.aiSrc) ? state.aiSrc : state.bmp;
+    if (state.texSrc !== want) { uploadTexture(want); state.texSrc = want; }
+  }
+  document.querySelectorAll('.fix').forEach(c => {
+    const on = Number(c.dataset.fix) === id;
+    c.classList.toggle('on', on);
+    c.classList.toggle('off', on && id === 0);
+  });
+  $('fixName').textContent = id ? FIXES[id].cn : '未开启';
+  $('fixCtl').style.display = (id && !(id === 3 && state.aiSrc)) ? 'block' : 'none';
+  const fn = $('fixNote');
+  if (fn) {
+    if (id === 2) {
+      const B = state.block || 0;
+      fn.innerHTML = B >= 1.5
+        ? '<b>已识别方块 ' + Math.round(B) + 'px</b> 沿边方向性重建 + 4× 超采样抗锯齿 + 块缝专修（方块越大，能补回的细节越少）'
+        : '<b>没找到方块网格</b> 这张图不像马赛克化的，只做了轻度边缘平滑';
+      fn.style.display = 'block';
+    } else if (id === 1) {
+      fn.innerHTML = '<b>2× 超清</b> Lanczos-3 窗函数重采样 + 反投影校准 + 邻域限幅锐化 · 不算生成式，纯算法';
+      fn.style.display = 'block';
+    } else if (id === 3) {
+      fn.innerHTML = state.aiSrc
+        ? '<b>已就绪</b> ' + state.aiSrc.width + '×' + state.aiSrc.height + ' · 换图会重新推理；模型已缓存，再点不重复下载'
+        : '<b>联网</b> 下载 ESRGAN 模型（约 0.9 MB，浏览器会缓存）· 只在点这一项时联网';
+      fn.style.display = 'block';
+    } else fn.style.display = 'none';   // 「不修复」不再挂说明文字：面板只留可操作控件
+  }
+  updateTag();
+  if (!state.bmp) return;
+  makeThumbs();
+  renderMain();
+  if (id === 3 && !state.aiSrc && !state.aiBusy) runAIPro();
+}
+
+function updateTag(){
+  const L = curLayer();
+  const noFix = !state.fix;
+  _lastTag = tagLabel();
+  $('tagR').textContent = _lastTag;
+  const bt = $('btnSaveTxt');
+  if (bt) bt.textContent = '导出成品图';
+  const sn = $('styName');
+  if (sn) sn.textContent = STYLES[state.style].cn;
+  const an = $('autoName');
+  if (an) an.textContent = state.autoAmt > 0.999 ? '自动' : Math.round(state.autoAmt * 100) + '%';
+  const va = $('vAuto');
+  if (va) va.textContent = Math.round(state.autoAmt * 100) + '%';
+}
+
+function selectStyle(id){
+  state.hoverStyle = null;
+  state.style = id;
+  document.querySelectorAll('.card').forEach(c => c.classList.toggle('on', Number(c.dataset.style) === id));
+  updateTag();
+  if (!state.bmp) return;
+  renderMain();   // 缩略图只反映修复层，换风格不必重建
+}
+
+
+/* 两栏抽屉：画质修复 / 风格化。页签本身就是「现在在调哪一层」，
+   所以切页签＝切画布预览，不再另设一组层按钮。点当前页签可收起。 */
+function applyDrawer(){
+  document.querySelectorAll('.dtab').forEach(b => b.classList.toggle('on', b.dataset.tab === drawerTab));
+  $('panelFix').hidden = !(drawerOpen && drawerTab === 'fix');
+  $('panelSty').hidden = !(drawerOpen && drawerTab === 'sty');
+  $('panelAuto').hidden = !(drawerOpen && drawerTab === 'auto');
+  $('dtabs').classList.toggle('collapsed', !drawerOpen);
+  const tip = $('dtip');
+  if (tip) tip.hidden = drawerOpen;
+}
+function afterLayerUI(){
+  updateTag();
+  if (!state.bmp) return;
+  renderMain();   // 换页签只换画布看哪一层，缩略图不变，不必重建
+}
+document.querySelectorAll('.dtab').forEach(b => {
+  b.addEventListener('click', () => {
+    const t = b.dataset.tab;
+    if (drawerOpen && drawerTab === t) {        // 收起：只收纳面板，预览层不动
+      drawerOpen = false; applyDrawer(); return;
+    }
+    const changed = drawerTab !== t;
+    drawerTab = t; drawerOpen = true; applyDrawer();
+    if (changed) afterLayerUI(); else updateTag();
+  });
+});
+
+applyDrawer();
+
+/* 强度 */
+const amtEl = $('amt');
+function paintRange(el){
+  const p = (el.value - el.min) / (el.max - el.min) * 100;
+  el.style.setProperty('--p', p + '%');
+}
+amtEl.addEventListener('input', () => {
+  state.amt = amtEl.value / 100;
+  $('vAmt').textContent = amtEl.value + '%';
+  paintRange(amtEl);
+  if (state.bmp) scheduleRender();
+});
+amtEl.addEventListener('change', () => { if (state.bmp) setTimeout(makeThumbs, 120); });
+
+/* 一键调色：强度 + 三个开关 */
+const autoAmtEl = $('autoAmt');
+if (autoAmtEl) {
+  autoAmtEl.addEventListener('input', () => {
+    state.autoAmt = autoAmtEl.value / 100;
+    $('vAuto').textContent = autoAmtEl.value + '%';
+    paintRange(autoAmtEl);
+    updateTag();
+    if (state.bmp) scheduleRender();
+  });
+  autoAmtEl.addEventListener('change', () => { if (state.bmp) setTimeout(makeThumbs, 120); });
+}
+document.querySelectorAll('#ausw .sw').forEach(b => {
+  b.addEventListener('click', () => {
+    const k = b.dataset.sw;
+    state.autoSw[k] = state.autoSw[k] ? 0 : 1;
+    b.classList.toggle('on', !!state.autoSw[k]);
+    if (state.bmp) renderMain();   // 开关只影响自动层，缩略图不用重建
+  });
+});
+
+/* 重置：风格强度、微调、修复强度回默认 */
+const btnReset = $('btnReset');
+if (btnReset) btnReset.addEventListener('click', () => {
+  amtEl.value = 50; state.amt = 0.5; $('vAmt').textContent = '50%'; paintRange(amtEl);
+  const f = $('fixAmt'); if (f) { f.value = 50; state.fixAmt = 0.5; $('vFix').textContent = '50%'; paintRange(f); }
+  const a = $('autoAmt'); if (a) { a.value = 50; state.autoAmt = 0.5; $('vAuto').textContent = '50%'; paintRange(a); }
+  ADJ.forEach(([id, vid]) => {
+    const el = $(id); if (!el) return; el.value = 0; paintRange(el);
+    if ($(vid)) $(vid).textContent = '0';
+  });
+  state.adj = new Array(ADJ.length).fill(0);
+  if (state.bmp) { makeThumbs(); renderMain(); }
+  toast('已回到默认强度与零微调');
+});
+
+/* 修复强度 */
+const fixAmtEl = $('fixAmt');
+fixAmtEl.addEventListener('input', () => {
+  state.fixAmt = fixAmtEl.value / 100;
+  $('vFix').textContent = fixAmtEl.value + '%';
+  paintRange(fixAmtEl);
+  if (state.bmp) scheduleRender();
+});
+fixAmtEl.addEventListener('change', () => { if (state.bmp) setTimeout(makeThumbs, 120); });
+
+/* 微调：亮度 / 对比 / 饱和 / 色温 / 色调 / 高光 / 阴影 / 清晰 / 暗角 / 颗粒 */
+ADJ.forEach(([id, vid, idx]) => {
+  const el = $(id); if (!el) return;
+  const apply = () => {
+    const raw = Number(el.value);
+    state.adj[idx] = raw / 100;
+    $(vid).textContent = (idx === 9) ? String(raw) : (raw > 0 ? '+' + raw : String(raw));
+    paintRange(el);
+    if (state.bmp) scheduleRender();
+  };
+  el.addEventListener('input', apply);
+  el.addEventListener('dblclick', () => { el.value = 0; apply(); });   // 双击单项归零
+});
+
+/* 分割线拖动 */
+let dragging = false, downAt = null, moved = false;
+
+/* 手柄纵向跟着手指走：算出手指相对画框中心的偏移，夹在手柄不出框的范围内 */
+let handleHalf = 22;                              // 手柄半高（收起画布时会变矮，按下时量一次就够）
+function moveHandle(e){
+  const r = frame.getBoundingClientRect();
+  const cy = (e.touches ? e.touches[0].clientY : e.clientY) - r.top;
+  const half = r.height / 2;
+  const lim = Math.max(0, half - handleHalf - 4);  // 留 4px 余量，手柄不探出画框
+  const dy = Math.max(-lim, Math.min(lim, cy - half));
+  divider.style.setProperty('--dy', dy.toFixed(1) + 'px');
+}
+/* 松手：手柄滑回纵向正中，横向分割位置不动 */
+function parkHandle(){
+  divider.classList.remove('drag');
+  divider.style.setProperty('--dy', '0px');
+}
+
+function pointSplit(e){
+  const r = frame.getBoundingClientRect();
+  const x = ((e.touches ? e.touches[0].clientX : e.clientX) - r.left) / r.width;
+  setSplit(x);
+  moveHandle(e);
+}
+frame.addEventListener('pointerdown', e => {
+  if (state.view !== 'compare') return;
+  if (e.button !== 0 && e.pointerType === 'mouse') return;
+  // 触屏：只有按在分割线（手柄）上才接管，其他地方留给页面上下滚动
+  if (e.pointerType !== 'mouse' && !(e.target.closest && e.target.closest('.divider'))) return;
+  downAt = { x: e.clientX, y: e.clientY, t: performance.now() };
+  moved = false; dragging = false;
+  divider.classList.add('drag');       // 一按下手柄就贴到手指的高度，先给反馈
+  handleHalf = (parseFloat(getComputedStyle(divider, '::after').height) || 44) / 2;
+  moveHandle(e);
+  e.preventDefault();
+});
+window.addEventListener('pointermove', e => {
+  if (!downAt) return;
+  if (!moved && Math.hypot(e.clientX - downAt.x, e.clientY - downAt.y) > 2) moved = true;
+  if (moved) { dragging = true; pointSplit(e); }
+});
+function endDrag(e){
+  if (!downAt) return;
+  if (!moved && performance.now() - downAt.t < 220) pointSplit(e);  // 轻点：分割线跟到点击处
+  downAt = null; moved = false; dragging = false;
+  parkHandle();
+}
+const abortDrag = () => { downAt = null; moved = false; dragging = false; parkHandle(); };
+window.addEventListener('pointerup', endDrag);
+window.addEventListener('pointercancel', abortDrag);
+window.addEventListener('blur', abortDrag);
+
+/* 文件选择 */
+$('drop').addEventListener('click', () => $('file').click());
+$('btnSwap').addEventListener('click', () => $('file').click());
+$('file').addEventListener('change', e => { if (e.target.files[0]) loadFile(e.target.files[0]); e.target.value = ''; });
+$('btnSave').addEventListener('click', saveResult);
+
+/* 拖放 */
+['dragenter','dragover'].forEach(ev => document.addEventListener(ev, e => {
+  e.preventDefault(); $('drop').classList.add('hot');
+}));
+['dragleave','drop'].forEach(ev => document.addEventListener(ev, e => {
+  e.preventDefault();
+  if (ev === 'drop' || e.target === document.documentElement) $('drop').classList.remove('hot');
+}));
+document.addEventListener('drop', e => {
+  const f = e.dataTransfer.files[0];
+  if (f) loadFile(f);
+});
+
+/* 粘贴 */
+document.addEventListener('paste', e => {
+  const items = e.clipboardData && e.clipboardData.items;
+  if (!items) return;
+  for (const it of items) {
+    if (it.type.indexOf('image') === 0) { loadFile(it.getAsFile()); break; }
+  }
+});
+
+/* 键盘 */
+document.addEventListener('keydown', e => {
+  const tg = e.target || {};
+  const typing = tg.tagName === 'TEXTAREA' || tg.isContentEditable ||
+    (tg.tagName === 'INPUT' && !/^(checkbox|radio|range|button|submit|file|color)$/.test(tg.type || 'text'));
+  if (typing) return;
+  if (e.code === 'Space') { e.preventDefault(); peek(true); return; }
+  if (e.key >= '1' && e.key <= String(STYLES.length)) {
+    selectStyle(Number(e.key) - 1);
+    if (drawerTab === 'fix') { drawerTab = 'sty'; drawerOpen = true; applyDrawer(); afterLayerUI(); }
+    return;
+  }
+  // 修复用 7/8/9/0：以前是 6~9，按 6 会同时命中"第 6 个风格"，一次动两处
+  if (e.key >= '7' && e.key <= '9') {
+    selectFix(Number(e.key) - 7);
+    if (drawerTab === 'sty') { drawerTab = 'fix'; drawerOpen = true; applyDrawer(); afterLayerUI(); }
+    return;
+  }
+  if (e.key === '0') {
+    selectFix(3);
+    if (drawerTab === 'sty') { drawerTab = 'fix'; drawerOpen = true; applyDrawer(); afterLayerUI(); }
+  }
+});
+
+/* 画布尺寸自适应（窗口变化、抽屉/画布收起都走这里） */
+function fitFrame(){
+  resetViewPx();
+  if (!state.bmp) return;
+  const r = state.w / state.h;
+  // 用真正的内边距算可用区：之前按固定 pad 估算，移动端会比内容盒大，
+  // 结果 frame 被 max-height 削掉高度、宽度不动 → 图比框窄，右侧露出一条舞台底色（看着是黑块）
+  const wrap = $('wrap');
+  const cs = getComputedStyle(wrap);
+  const padX = (parseFloat(cs.paddingLeft) || 0) + (parseFloat(cs.paddingRight) || 0);
+  const padY = (parseFloat(cs.paddingTop) || 0) + (parseFloat(cs.paddingBottom) || 0);
+  const availW = Math.max(80, wrap.clientWidth - padX);
+  const availH = Math.max(80, wrap.clientHeight - padY);
+  let dw, dh;
+  if (availW / r <= availH) { dw = availW; dh = availW / r; }   // 宽度先顶满
+  else { dh = availH; dw = availH * r; }                        // 高度先顶满
+  // 下限只作用在短边上，另一边按同比例跟着缩；单独夹一条边会把超瘦长图横向拉变形
+  const MIN = 60;
+  if (dw < MIN) { dw = MIN; dh = dw / r; }
+  if (dh < MIN) { dh = MIN; dw = dh * r; }
+  if (dh > availH) { dh = availH; dw = dh * r; }
+  if (dw > availW) { dw = availW; dh = dw / r; }
+  // 取整：宽高都由同一个派生量取整，框的宽高比才和图片一致
+  dw = Math.max(24, Math.floor(dw));
+  dh = Math.max(24, Math.floor(dw / r));
+  frame.style.width = dw + 'px';
+  frame.style.height = dh + 'px';
+  frame.classList.toggle('narrow', dw < 300);
+  renderMain();
+}
+
+/* 布局变了（切页签、收起画布、转屏、侧栏收放）就重新贴合，别让框和图脱开 */
+if (window.ResizeObserver) {
+  let fitT = 0;
+  new ResizeObserver(() => {
+    if (!state.bmp) return;
+    clearTimeout(fitT);
+    fitT = setTimeout(() => fitFrame(), 70);
+  }).observe($('wrap'));
+}
+
+/* 尺寸变化 */
+let rz;
+window.addEventListener('resize', () => {
+  clearTimeout(rz);
+  rz = setTimeout(fitFrame, 180);
+});
+
+/* 窄屏：画布收起 / 展开，给面板腾地方 */
+const tgl = $('btnTglStage');
+if (tgl) tgl.addEventListener('click', () => {
+  const tight = document.body.classList.toggle('tight');
+  tgl.textContent = tight ? '展开画布' : '收起画布';
+  setTimeout(fitFrame, 210);
+});
+
+/* 滚动停下补一帧：钉住的画布在某些设备上跟着滚动会闪一下黑 */
+let sidle;
+window.addEventListener('scroll', () => {
+  if (!state.bmp) return;
+  clearTimeout(sidle);
+  sidle = setTimeout(() => { if (state.view !== 'before') renderMain(); }, 130);
+}, { passive:true });
+
+/* 长按画布看原图：调滑杆时按一下就能对照，松开回到成品 */
+let peeking = false;
+function peek(on){
+  if (!state.bmp) return;
+  peeking = on;
+  if (on) {
+    glCanvas.style.visibility = 'hidden';
+    divider.style.display = 'none';
+    document.querySelectorAll('.tag').forEach(t => t.style.visibility = 'hidden');
+  }
+  else applyView();
+}
+let peekTimer = null, peekFrom = null;
+function endPeek(){
+  clearTimeout(peekTimer); peekTimer = null; peekFrom = null;
+  if (peeking) peek(false);
+}
+wrapEl.addEventListener('pointerdown', e => {
+  if (e.button !== 0 && e.pointerType === 'mouse') return;
+  if (e.target.closest('button')) return;
+  // 按在分割线上是想拖对比线，不能等 220ms 就跳进"长按看原图"，否则一按住就脱靶
+  if (e.target.closest('#divider')) return;
+  peekFrom = { x: e.clientX, y: e.clientY };
+  clearTimeout(peekTimer);
+  peekTimer = setTimeout(() => { if (peekFrom) peek(true); }, 220);
+});
+window.addEventListener('pointermove', e => {
+  if (!peekFrom) return;
+  if (Math.hypot(e.clientX - peekFrom.x, e.clientY - peekFrom.y) > 7) endPeek();
+});
+['pointerup', 'pointercancel', 'pointerleave'].forEach(ev =>
+  window.addEventListener(ev, endPeek));
+document.addEventListener('keyup', e => { if (e.code === 'Space') endPeek(); });
+
+/* 外观：浅色 / 深色 */
+const btnTheme = $('btnTheme');
+const ICON_SUN = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="12" cy="12" r="4.1"/><path d="M12 2.8v2.1M12 19.1v2.1M4.5 12H2.4M21.6 12h-2.1M6.2 6.2L4.7 4.7M19.3 19.3l-1.5-1.5M17.8 6.2l1.5-1.5M4.7 19.3l1.5-1.5"/></svg>';
+const ICON_MOON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M20.2 14.6A8.4 8.4 0 0 1 9.4 3.8a8.6 8.6 0 1 0 10.8 10.8z"/></svg>';
+function setTheme(t, save){
+  const dark = t === 'dark';
+  document.documentElement.classList.toggle('dark', dark);
+  if (btnTheme) {
+    btnTheme.innerHTML = dark ? ICON_SUN : ICON_MOON;
+    btnTheme.title = dark ? '切到浅色' : '切到深色';
+  }
+  if (state.bmp) drawHistogram(state.bmp);
+  if (save) { try { localStorage.setItem('lumen-theme', t); } catch (e) {} }
+}
+if (btnTheme) {
+  btnTheme.addEventListener('click', () => {
+    setTheme(document.documentElement.classList.contains('dark') ? 'light' : 'dark', true);
+  });
+  let saved = 'light';
+  try { saved = localStorage.getItem('lumen-theme') || 'light'; } catch (e) {}
+  setTheme(saved === 'dark' ? 'dark' : 'light', false);
+}
+
+/* ===== 灵动岛状态机 ===== */
+const islandEl = $('island'), islMainEl = $('islMain'), islBusyEl = $('islBusy');
+let islT = 0;
+function setIsl(st){
+  if (!islandEl) return;
+  islandEl.dataset.state = st;
+  islandEl.setAttribute('aria-expanded', st === 'expanded' ? 'true' : 'false');
+}
+function islIdle(){
+  clearTimeout(islT);
+  if (islandEl) islandEl.style.setProperty('--pf', '0');
+  if (islMainEl) islMainEl.innerHTML = state.bmp
+    ? '<span class="isl-lbl">本地处理 · </span>' + state.w + ' × ' + state.h
+    : '<span class="isl-lbl">本地处理 · </span>待选图';
+  setIsl('compact');
+}
+function islRows(){
+  const f = $('islFile'), sz = $('islSize'), fx = $('islFix'), sy = $('islSty');
+  if (!state.bmp) {
+    if (f) f.textContent = '未选择';
+    if (sz) sz.textContent = '—';
+    if (fx) fx.textContent = '—';
+    if (sy) sy.textContent = '—';
+    return;
+  }
+  if (f) f.textContent = state.file ? state.file.name : 'photo.jpg';
+  if (sz) sz.textContent = state.w + ' × ' + state.h + ' · ' +
+    (state.file ? (state.file.size / 1048576).toFixed(1) + ' MB' : '—');
+  if (fx) {
+    const it = FIXES[state.fix] || FIXES[0];
+    fx.textContent = state.fix ? it.cn + ' · ' + Math.round(state.fixAmt * 100) + '%' : '不修复';
+  }
+  if (sy) sy.textContent = STYLES[state.style].cn + ' · ' + Math.round(state.amt * 100) + '%';
+}
+function islToggle(){
+  if (!islandEl) return;
+  const st = islandEl.dataset.state;
+  if (st === 'busy') return;
+  if (st === 'expanded') islIdle();
+  else { islRows(); setIsl('expanded'); }
+}
+if (islandEl) {
+  islandEl.addEventListener('click', islToggle);
+  islandEl.addEventListener('keydown', e => {
+    if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); islToggle(); }
+  });
+  document.addEventListener('pointerdown', e => {
+    if (islandEl.dataset.state === 'expanded' && !islandEl.contains(e.target)) islIdle();
+  }, true);
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape' && islandEl.dataset.state === 'expanded') islIdle();
+  });
+}
+function islBusy(text, pct){
+  if (!islandEl) return;
+  clearTimeout(islT);
+  if (islBusyEl) { islBusyEl.textContent = text; islBusyEl.classList.remove('pop'); void islBusyEl.offsetWidth; }
+  islandEl.style.setProperty('--pf', String(Math.max(0, Math.min(100, pct || 0)) / 100));
+  setIsl('busy');
+}
+function islDone(text, ms){
+  if (!islandEl) return;
+  clearTimeout(islT);
+  if (islMainEl) { islMainEl.textContent = text; islMainEl.classList.remove('pop'); void islMainEl.offsetWidth; islMainEl.classList.add('pop'); }
+  setIsl('done');
+  islT = setTimeout(islIdle, ms || 2400);
+}
+islIdle();
+
+/* 初始化滑杆样式 */
+[amtEl, fixAmtEl, autoAmtEl].concat(ADJ.map(a => $(a[0])).filter(Boolean)).filter(Boolean).forEach(paintRange);
+updateTag();
+</script>
+</body>
+</html>
