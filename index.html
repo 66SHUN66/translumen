@@ -3,6 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="color-scheme" content="dark light">
+<script>try{if((localStorage.getItem('lumen-theme')||'dark')!=='light')document.documentElement.classList.add('dark')}catch(e){document.documentElement.classList.add('dark')}</script>
 <title>Translumen · 一键调色台</title>
 <link rel="preconnect" href="https://miaoda.feishu.cn">
 <link rel="stylesheet" href="https://miaoda.feishu.cn/fonts/css2?family=Noto+Sans+SC:wght@300;400;500;700&family=Inter:wght@400;500;600;700&display=swap">
@@ -4201,9 +4203,9 @@ if (btnTheme) {
   btnTheme.addEventListener('click', () => {
     setTheme(document.documentElement.classList.contains('dark') ? 'light' : 'dark', true);
   });
-  let saved = 'light';
-  try { saved = localStorage.getItem('lumen-theme') || 'light'; } catch (e) {}
-  setTheme(saved === 'dark' ? 'dark' : 'light', false);
+  let saved = 'dark';
+  try { saved = localStorage.getItem('lumen-theme') || 'dark'; } catch (e) {}
+  setTheme(saved === 'light' ? 'light' : 'dark', false);
 }
 
 /* ===== 灵动岛状态机 ===== */
